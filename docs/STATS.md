@@ -1,17 +1,17 @@
 # Collection Statistics
 
-*Auto-updated: 2026-11-25 19:14 UTC*
+*Auto-updated: 2026-11-28 17:30 UTC*
 
 ## Overview
 
 | Metric | Value |
 |---|---|
-| Collection period | 2026-11-23 → 2026-11-23 (0.3 days) |
-| Total positions | 4 |
-| Clean positions | 4 (100%) |
+| Collection period | 2026-11-28 → 2026-11-28 (0.0 days) |
+| Total positions | 3 |
+| Clean positions | 3 (100%) |
 | Anomalous positions | 0 (0%) |
 | Unique vessels | 3 |
-| Avg positions/day | 12 |
+| Avg positions/day | 300 |
 | Strait of Hormuz transits | 0 |
 | Total gate crossings | 0 |
 
@@ -19,15 +19,14 @@
 
 | Date | Positions | Vessels |
 |---|---:|---:|
-| 2026-11-23 | 4 | 3 |
+| 2026-11-28 | 3 | 3 |
 
 ## Hourly Traffic Pattern (UTC)
 
 Average positions per hour across all days (clean data only):
 
 ```
-  01:00     2  ████████████████████████████████████████
-  09:00     2  ████████████████████████████████████████
+  13:00     3  ████████████████████████████████████████
 ```
 
 ## Gate Crossings by Day
@@ -38,8 +37,8 @@ No transit events recorded yet.
 
 | Flag | Country | Vessels |
 |---|---|---:|
-| KY | Cayman | 2 |
-| MT | Malta | 1 |
+| AE | UAE | 2 |
+| NL | Netherlands | 1 |
 
 ## Vessel Types
 
@@ -50,9 +49,9 @@ No transit events recorded yet.
 
 | Ship Name | Flag | Type | Positions | First Seen | Last Seen |
 |---|---|---|---:|---|---|
-| BOMBAY | MT | Unknown | 2 | 2026-11-23 | 2026-11-23 |
-| SMERALDA | KY | Unknown | 1 | 2026-11-23 | 2026-11-23 |
-| GALVAS | KY | Unknown | 1 | 2026-11-23 | 2026-11-23 |
+| SEA BULLDOG | NL | Unknown | 1 | 2026-11-28 | 2026-11-28 |
+| AZIZI | AE | Unknown | 1 | 2026-11-28 | 2026-11-28 |
+| BEHIKE | AE | Unknown | 1 | 2026-11-28 | 2026-11-28 |
 
 ## Top Destinations
 
