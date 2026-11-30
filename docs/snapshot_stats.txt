@@ -1,9 +1,13 @@
 # Hormuz Ship Tracker — Snapshot Stats
-Generated: 2026-11-29 18:30:55 UTC
+Generated: 2026-11-30 00:08:57 UTC
 
-Active vessels (30 min): 0
-Unique vessels (24h): 2
-Total position records: 5
+Active vessels (30 min): 1
+Unique vessels (24h): 5
+Total position records: 9
 Strait transits (24h): IN 0 / OUT 0
 
 ## By vessel type
+  Unknown: 1
+
+## Top vessels by name
+  AK ROYALTY [Unknown] → -- | --
