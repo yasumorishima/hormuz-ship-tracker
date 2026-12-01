@@ -1,17 +1,17 @@
 # Collection Statistics
 
-*Auto-updated: 2026-11-30 22:30 UTC*
+*Auto-updated: 2026-12-01 16:00 UTC*
 
 ## Overview
 
 | Metric | Value |
 |---|---|
-| Collection period | 2026-11-28 → 2026-11-30 (1.8 days) |
-| Total positions | 10 |
-| Clean positions | 10 (100%) |
+| Collection period | 2026-11-29 → 2026-12-01 (2.0 days) |
+| Total positions | 9 |
+| Clean positions | 9 (100%) |
 | Anomalous positions | 0 (0%) |
-| Unique vessels | 7 |
-| Avg positions/day | 6 |
+| Unique vessels | 6 |
+| Avg positions/day | 4 |
 | Strait of Hormuz transits | 0 |
 | Total gate crossings | 0 |
 
@@ -19,9 +19,9 @@
 
 | Date | Positions | Vessels |
 |---|---:|---:|
-| 2026-11-28 | 3 | 3 |
 | 2026-11-29 | 6 | 5 |
 | 2026-11-30 | 1 | 1 |
+| 2026-12-01 | 2 | 2 |
 
 ## Hourly Traffic Pattern (UTC)
 
@@ -29,8 +29,8 @@ Average positions per hour across all days (clean data only):
 
 ```
   07:00     1  █████████████
-  09:00     2  ██████████████████████████
-  13:00     3  ████████████████████████████████████████
+  09:00     1  █████████████
+  10:00     1  █████████████
   18:00     3  ████████████████████████████████████████
   23:00     1  █████████████
 ```
@@ -43,8 +43,8 @@ No transit events recorded yet.
 
 | Flag | Country | Vessels |
 |---|---|---:|
-| AE | UAE | 3 |
-| NL | Netherlands | 1 |
+| AE | UAE | 2 |
+| MH | Marshall Is. | 1 |
 
 ## Vessel Types
 
@@ -56,12 +56,11 @@ No transit events recorded yet.
 | Ship Name | Flag | Type | Positions | First Seen | Last Seen |
 |---|---|---|---:|---|---|
 | MCS ROSIE 2 | -- | Unknown | 2 | 2026-11-29 | 2026-11-30 |
+| LLANDDWYN ISLAND | -- | Unknown | 2 | 2026-11-29 | 2026-12-01 |
 | AK ROYALTY | -- | Unknown | 2 | 2026-11-29 | 2026-11-29 |
-| BEHIKE | AE | Unknown | 2 | 2026-11-28 | 2026-11-29 |
-| LLANDDWYN ISLAND | -- | Unknown | 1 | 2026-11-29 | 2026-11-29 |
-| SEA BULLDOG | NL | Unknown | 1 | 2026-11-28 | 2026-11-28 |
 | MUTAWA NINE | AE | Unknown | 1 | 2026-11-29 | 2026-11-29 |
-| AZIZI | AE | Unknown | 1 | 2026-11-28 | 2026-11-28 |
+| BEHIKE | AE | Unknown | 1 | 2026-11-29 | 2026-11-29 |
+| MOONLIGHT | MH | Unknown | 1 | 2026-12-01 | 2026-12-01 |
 
 ## Top Destinations
 
