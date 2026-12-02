@@ -99,7 +99,8 @@ HF dataset `yasumorishima/hormuz-ais` に積んで、GitHub Pages の地図（`d
 
 ## ▶▶ 次にやること
 
-0. （11-28 済）HF の README.md が `docs/DATASET_CARD.md` とバイト一致・HF に `sar/places/v1/places.parquet`（30KB）がある。地図のオレンジ層の目視は未確認。
+0. （11-28 済）HF の README.md が `docs/DATASET_CARD.md` とバイト一致・HF に `sar/places/v1/places.parquet`（30KB）がある。
+   （12-02 済）地図のオレンジ層を headless Chromium で目視：最新パス 11-30T14:16Z で強い 232・オレンジ 13（沖合油田のあたり）・console エラーなし。
 1. 3–10km の強い検出が**同スロットだけで再出現する正体**：方位アンビギュイティは 11-23 に測って主因でないと分かった（高々 6%）。
    残る候補＝距離アンビギュイティ・入射角依存の海面／地物の明点・同じ軌道からだけ見える構造物の向き。次は 2（Sentinel-2 で現物を見る）を先にやる。
 2. 錨地・構造物の切り分け（**11-23 済**・`docs/sar_recur_s2.md`）：最多再出現 15 地点を Sentinel-2 の 4 日分で盲検ラベル。
@@ -110,7 +111,7 @@ HF dataset `yasumorishima/hormuz-ais` に積んで、GitHub Pages の地図（`d
    `sar/places/v1/places.parquet` を作り（sar-collect が 1 シーン以上書いた run の後に作り直す・失敗は run を赤に）、
    10 パス以上かつ 2 スロット以上を「recurring」。地図は最新パスの強い検出のうち地点から 100m 以内をオレンジで別層に、
    文言は「structure or an anchorage」「may still be a ship」（`test_site` で固定）。偶然（500m ずらし）では 1 地点・実データ 36 地点。
-   places.parquet は 11-28 に HF で確認済み。地図のオレンジ層の目視は未確認。
+   places.parquet は 11-28 に HF で確認済み。地図のオレンジ層は 12-02 に目視確認（13 件）。
 5. AIS 側は触らない（コスト 0 の待機）。海峡の枠に日々まとまって入るようになったら SAR の precision を AIS で測り直す。今の 30 日 47 行では足りない。
 6. 既知の弱点（未発生）：読めないシーンが 1 枚あると窓（21 日）を出るまで sar-collect が毎日赤。見張りは API の一時的な空返事でも赤になる（10-22 に 1 回・単発なら放置）。
    `sar_survey` の STAC ids 検索は 20 件ずつ（83 件一度で 504・11-07）。
