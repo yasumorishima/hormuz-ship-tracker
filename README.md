@@ -5,19 +5,20 @@ Monitors shipping patterns using AIS data, with automated transit detection, ves
 Collection, storage and publishing all run on free hosted infrastructure — GitHub Actions and a Hugging Face dataset, no machine of our own. See **[docs/PIPELINE.md](docs/PIPELINE.md)**.
 
 > [!IMPORTANT]
-> **No AIS is being collected right now, and it is not the pipeline.**
-> aisstream.io accepts the subscription and then sends no positions for this
-> area. Measured 2026-09-16: three minutes of the **whole world** on the same
-> connection returned 19,261 positions from 12,312 vessels, **none inside the
-> strait**. Measured again 2026-09-17: 9,547 vessels, **none inside the
-> strait**. Both times the traffic was in the North Sea and the Baltic. The
-> feed has no receivers in this water at present.
+> **The strait itself is still almost unobserved by AIS, and it is not the pipeline.**
+> aisstream.io accepts the subscription and sends little or nothing for this
+> water. Measured 2026-09-16 and 09-17: three minutes of the **whole world** on
+> the same connection returned 9,500–12,300 vessels, **none inside the
+> strait**. Since then receivers have appeared at a few Gulf ports: 2,811
+> positions from 674 vessels over 47 days (2026-10-06 to 11-30), three quarters
+> of them around Dubai, and **47 positions from 36 vessels inside the strait
+> (55.8–57.5E, 25.8–27.0N)** in all that time — 1 to 11 positions a day lately.
 >
-> The AIS collector keeps running every fifteen minutes, so it resumes by
-> itself if coverage returns. **A second collector now watches the same water
-> with radar**, which needs nobody to be listening and nothing to be
-> transmitting — see [Radar](#radar-when-nobody-is-listening) below. The images
-> in this section are the last ones the Raspberry Pi produced from AIS.
+> The AIS collector keeps sampling every fifteen minutes, so it picks coverage
+> up by itself if it grows. **A second collector watches the same water with
+> radar**, which needs nobody to be listening and nothing to be transmitting —
+> see [Radar](#radar-when-nobody-is-listening) below. The images in this
+> section are the last ones the Raspberry Pi produced from AIS.
 
 ![Traffic Density Heatmap](docs/heatmap.png)
 
@@ -42,11 +43,22 @@ satellite, so it sees a steel hull on dark water whether or not the ship is
 transmitting — including the ships that would rather not be seen, which in
 this strait is not a hypothetical.
 
-Measured 2026-09-17: **eight scenes covered the centre of the strait in
-sixteen days**, about one every two days, from two satellites; the imagery is
-free, needs no account, and the newest scene was available the same day. A 200
-km box is cut out of each 702 MB file by byte range, and vessel-sized bright
-objects are picked out against a local background.
+A pass comes **about once every two days** (two satellites), the imagery is
+free and needs no account: **119 scenes from 2026-09-09 to 11-30** so far
+(when last checked against the catalogue, 2026-11-07, it held every scene). A 200 km box is
+cut out of each 702 MB file by byte range, and vessel-sized bright objects are
+picked out against a local background. The [live map](https://yasumorishima.github.io/hormuz-ship-tracker/)
+draws the latest pass.
+
+What a circle on that map is not: **a ship count, or a track**. It is one
+instant, and a bright object the size of a vessel. Within 1 km of the shore
+terrain is mixed in, so that band is off by default, and so are the weak
+detections further out, which the radar's second (VH) channel rarely confirms
+(4–9%, against 83–93% for the strong ones and 0.5–0.6% at random points). And a strong
+detection out at sea is often **in the same place pass after pass**: checked
+against Sentinel-2 optical images, the most frequent such spots are mostly
+platforms of one offshore oil field and sometimes anchorages. The map draws
+those in orange ("structure or anchorage") rather than with the rest.
 
 Checked against AIS itself, off Dubai — the one patch of water where this
 repository's own archive is dense — on passes the threshold was not chosen on:
@@ -62,7 +74,15 @@ the land a ship. Ten kilometres out, the coarse coastline the AIS side uses
 and a 10 m one agree — 0.97 against 0.84 detections per 100 km². Within a
 kilometre of the shore they do not: **163 against 36**. That file, the
 detector, what is stored and what is not claimed are all in
-**[docs/PIPELINE.md](docs/PIPELINE.md)**.
+**[docs/PIPELINE.md](docs/PIPELINE.md)**. Precision in the strait — how many
+detections are ships — has not been measured; that needs AIS there, which is
+the thing missing.
+
+A change to the detector is judged by **which detections it changes and at
+which step**, not by how many it ends with: `scripts/sar_diff.py` re-runs two
+settings (or the shipped detector against what it stored) on the same real
+scenes and groups every difference by kind, stage, distance band, SNR and pass
+geometry ([docs/sar_diff.md](docs/sar_diff.md)).
 
 ## Key Findings — from the 2026-03 archive
 
@@ -95,6 +115,14 @@ aisstream.io (WebSocket, sampled in 180-sec windows by GitHub Actions)
   → Parquet shards on the Hugging Face dataset (record of truth)
   → SQLite (rebuilt per run: positions only)
   → Rendering (snapshot, heatmap, stats) → commit to docs/
+
+Sentinel-1 radar (daily, GitHub Actions, no credentials)
+  → Planetary Computer STAC + byte-range read of the GRD COG
+  → Water mask (ESA WorldCover 10m) → local background + 10σ → blobs → shape
+  → Detections, scenes and recurring places on the Hugging Face dataset
+  → Live map reads the latest pass in the browser (GitHub Pages)
+
+A watcher opens an issue when a scheduled workflow fails twice in a row.
 
 Local Docker only — not part of the hosted pipeline:
   → Analytics Engine (5-min cycle)
