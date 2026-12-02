@@ -249,6 +249,35 @@ class EmptyWindowTest(WindowTest):
         self.assertEqual(await self.run_main(handler), 0,
                          "someone else's missing coverage reddened our run")
 
+    async def test_positions_that_were_all_on_land_are_not_a_failure(self):
+        """Run 372: confirmed, one position, on land, and the run went red."""
+        import ais_parse
+        ais_parse.is_on_land = lambda lat, lon: True
+
+        async def handler(ws):
+            await ws.recv()
+            await ws.send('{"MessageType":"SubscriptionConfirmation",'
+                          '"Message":{"CompressionEnabled":true}}')
+            await ws.send(frame(111111111))
+            await hold(ws)
+
+        self.assertEqual(await self.run_main(handler), 0,
+                         "a position the land filter removed reddened our run")
+
+    async def test_positions_at_sea_that_yield_nothing_are_still_a_failure(self):
+        """Not every empty window is someone else's: a position at sea that
+        did not become a row (here: no coordinates) is ours to explain."""
+        async def handler(ws):
+            await ws.recv()
+            await ws.send('{"MessageType":"SubscriptionConfirmation",'
+                          '"Message":{"CompressionEnabled":true}}')
+            await ws.send(json.dumps({"MessageType": "PositionReport",
+                                      "MetaData": {"MMSI": 111111111},
+                                      "Message": {"PositionReport": {}}}))
+            await hold(ws)
+
+        self.assertEqual(await self.run_main(handler), 1)
+
     async def test_a_stream_that_says_nothing_at_all_is_a_failure(self):
         async def handler(ws):
             await ws.recv()

@@ -18,7 +18,7 @@ HF dataset `yasumorishima/hormuz-ais` に積んで、GitHub Pages の地図（`d
 - **秘密情報は使わない**。`HF_TOKEN` と aisstream のキーは Actions の secrets にだけある。SAR 側は匿名で取れるので、
   smoke も検証も秘密なしで回す（**本番キーをバグ探しに使わない**）。
 - 依存：`pip install -r requirements-test.txt`（SAR の依存も含む・`websockets==15.0.1` と `shapely==2.0.7` は固定のまま緩めない）。
-  検査は `tests.yml` と同じ `unittest.defaultTestLoader.discover("tests")`（11-28 時点で 167 件・skip 1 件でも赤扱い）＋ `python scripts/sar_smoke.py`（実シーン 1 枚）。
+  検査は `tests.yml` と同じ `unittest.defaultTestLoader.discover("tests")`（12-02 時点で 169 件・skip 1 件でも赤扱い）＋ `python scripts/sar_smoke.py`（実シーン 1 枚）。
   **検出器を触る PR は `python scripts/sar_diff.py --stored --scenes 4`（差 0 件が条件）と、変更の A/B 差分（予想を先に書く）を付ける**（`docs/sar_diff.md`）。
   `scripts/generate_sar_water_mask.py` はピーク約 4.4GB（コンテナなら回せる。RPi5 では回せなかった）。
 
@@ -187,6 +187,8 @@ AIS・公開：
 - 切断後の再接続は 1 秒から倍々・上限 15 秒・窓の残りでクランプ（固定 1 秒はキーが弾かれたとき 1 日 17,000 回の連打になる）。
   websockets の `open_timeout` 既定 10 秒は窓に縛られない＝`min(45, 残り)` を明示。上限は 11-28 に 10→45 秒：aisstream の handshake が
   11.8–23.6 秒（9 回中 6 回・3 回は 30 秒超）に遅くなり、10 秒では毎窓 9 回の timeout・0 行だった（run 356–358・363–364・Issue #26/#27）。
+  45 秒後の実績（12-02 run 374）：45 秒超が 2 回続いて 3 回目で接続・残り 87 秒で受信できた＝窓内で回復する。
+- 空の窓の判定：購読確認あり＋位置 0 件、**または位置が全部陸上で落ちた**ときは緑（run 372 は位置 1 件が陸上で落ちて赤になった＝12-02 に修正）。海上の位置が行にならなかったときは赤のまま。
 - `received_at` は ISO の `T` 入り。SQLite の `datetime()` と比べるときは `strftime('%Y-%m-%dT%H:%M:%f', ...)`。
 - 時刻は UTC 明示（`datetime.now(tz=None)` を UTC と刻んでいた前科。CI の smoke はわざと `TZ: Asia/Tokyo` で描画して刺す）。
 - `build_sqlite` は `positions` しか作らない＝`transit_events` を無防備に引かない。

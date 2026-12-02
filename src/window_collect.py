@@ -174,11 +174,14 @@ def main() -> int:
     # 2026-09-16: 19,261 positions worldwide in 180 s, none inside the strait.
     # Reddening every fifteen minutes over someone else's coverage teaches us
     # to stop reading the runs.
+    # The same holds when the only positions it sent were on land (run 372,
+    # 2026-11-30: one position, dropped by the land filter, and the run went
+    # red): the filter did its job and the sea had nothing to report.
     confirmed = summary["message_types"].get("SubscriptionConfirmation", 0)
-    if confirmed and summary["position_reports"] == 0:
+    if confirmed and summary["position_reports"] == summary["dropped_on_land"]:
         print("::warning::the subscription was confirmed and the stream sent no "
-              "positions for this area: the feed has no coverage here right now, "
-              "which is not a fault in this pipeline", file=sys.stderr)
+              "positions at sea for this area: the feed has no coverage here "
+              "right now, which is not a fault in this pipeline", file=sys.stderr)
         return 0
 
     print(f"window yielded {len(rows)} rows (< {args.min_rows})", file=sys.stderr)
