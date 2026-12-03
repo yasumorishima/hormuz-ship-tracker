@@ -1,17 +1,17 @@
 # Collection Statistics
 
-*Auto-updated: 2026-12-02 15:05 UTC*
+*Auto-updated: 2026-12-03 17:16 UTC*
 
 ## Overview
 
 | Metric | Value |
 |---|---|
-| Collection period | 2026-11-30 → 2026-12-01 (1.1 days) |
-| Total positions | 3 |
-| Clean positions | 3 (100%) |
+| Collection period | 2026-12-01 → 2026-12-03 (2.0 days) |
+| Total positions | 4 |
+| Clean positions | 4 (100%) |
 | Anomalous positions | 0 (0%) |
-| Unique vessels | 3 |
-| Avg positions/day | 3 |
+| Unique vessels | 4 |
+| Avg positions/day | 2 |
 | Strait of Hormuz transits | 0 |
 | Total gate crossings | 0 |
 
@@ -19,15 +19,14 @@
 
 | Date | Positions | Vessels |
 |---|---:|---:|
-| 2026-11-30 | 1 | 1 |
 | 2026-12-01 | 2 | 2 |
+| 2026-12-03 | 2 | 2 |
 
 ## Hourly Traffic Pattern (UTC)
 
 Average positions per hour across all days (clean data only):
 
 ```
-  07:00     1  ████████████████████████████████████████
   09:00     1  ████████████████████████████████████████
   10:00     1  ████████████████████████████████████████
 ```
@@ -40,7 +39,9 @@ No transit events recorded yet.
 
 | Flag | Country | Vessels |
 |---|---|---:|
+| PT | PT | 1 |
 | MH | Marshall Is. | 1 |
+| IN | India | 1 |
 
 ## Vessel Types
 
@@ -51,8 +52,9 @@ No transit events recorded yet.
 
 | Ship Name | Flag | Type | Positions | First Seen | Last Seen |
 |---|---|---|---:|---|---|
-| MCS ROSIE 2 | -- | Unknown | 1 | 2026-11-30 | 2026-11-30 |
 | LLANDDWYN ISLAND | -- | Unknown | 1 | 2026-12-01 | 2026-12-01 |
+| ATLANTIS | PT | Unknown | 1 | 2026-12-03 | 2026-12-03 |
+| VOLVOX OLYMPIA | IN | Unknown | 1 | 2026-12-03 | 2026-12-03 |
 | MOONLIGHT | MH | Unknown | 1 | 2026-12-01 | 2026-12-01 |
 
 ## Top Destinations
