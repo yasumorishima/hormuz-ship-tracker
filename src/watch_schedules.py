@@ -1,4 +1,4 @@
-"""Open an issue when a scheduled workflow fails twice in a row.
+"""Open an issue when a scheduled workflow fails twice in a row, or goes silent.
 
     python src/watch_schedules.py                 # act on the repository
     python src/watch_schedules.py --dry-run       # print what it would do
@@ -15,6 +15,14 @@ This looks from outside, at the completed scheduled runs of every workflow in
   * a streak of two or more that came and went between two looks (scheduled
     runs fire hours late, so the watcher can sleep through a whole streak)
     -> open the issue and close it at once, so it is still reported.
+
+A workflow can also stop being fired at all; its newest run then stays a
+success and the streak rule never sees it. So, separately:
+
+  * no scheduled run started for STALE_AFTER -> open "止まっている" issue;
+  * runs start again -> comment, close;
+  * a silence of STALE_AFTER+ that ended between two looks (if GitHub stops
+    firing schedules, it stops this watcher too) -> open and close at once.
 
 Every conclusion other than `success` counts, `skipped` included: none of the
 watched workflows has a job-level `if`, so a skipped run means the job never
@@ -50,6 +58,14 @@ RUNS_PER_WORKFLOW = 30
 TITLE = "定時実行が連続で失敗: {file}"
 MARKER = "<!-- schedule-watch file={file} last-failed-run={run_id} -->"
 MARKER_RE = re.compile(r"<!-- schedule-watch file=(\S+) last-failed-run=(\d+) -->")
+# The longest gap between two scheduled runs of any watched workflow from
+# 2026-09-16 to 12-04 was 31.5 h (compact.yml, ending 12-01T18:05Z; collect.yml
+# 25.6 h, publish.yml 26.2 h): GitHub fires late and drops runs. Two days of
+# silence is past anything seen while things worked.
+STALE_AFTER = timedelta(hours=48)
+STALE_TITLE = "定時実行が止まっている: {file}"
+STALE_MARKER = "<!-- schedule-stale file={file} last-run={run_id} -->"
+STALE_MARKER_RE = re.compile(r"<!-- schedule-stale file=(\S+) last-run=(\d+) -->")
 
 
 class WatchError(RuntimeError):
@@ -171,6 +187,62 @@ def decide(wf: dict, runs: list[dict], open_issue: dict | None,
                                  f"{len(streak)} non-success at the head"}
 
 
+def stale_reported(issues: list[dict], file: str) -> set[int]:
+    seen = set()
+    for issue in issues:
+        for f, run_id in STALE_MARKER_RE.findall(issue.get("body") or ""):
+            if f == file:
+                seen.add(int(run_id))
+    return seen
+
+
+def last_silence(runs: list[dict], now: datetime) -> tuple[dict, dict] | None:
+    """The newest (run before, run after) pair STALE_AFTER+ apart, if recent."""
+    for newer, older in zip(runs, runs[1:]):
+        if parse_time(newer["created_at"]) < now - LOOKBACK:
+            return None
+        if parse_time(newer["created_at"]) - parse_time(older["created_at"]) >= STALE_AFTER:
+            return older, newer
+    return None
+
+
+def decide_stale(wf: dict, runs: list[dict], open_issue: dict | None,
+                 recent_issues: list[dict], now: datetime) -> dict:
+    """Whether the workflow has stopped being fired. Pure: no I/O.
+
+    Judged on when the newest completed scheduled run was created, whatever
+    its conclusion: failures are the other rule's business.
+    """
+    runs = completed(runs)
+    if not runs:
+        raise WatchError(f"{wf['file']}: no completed scheduled runs to judge")
+    newest = runs[0]
+    title = STALE_TITLE.format(file=wf["file"])
+    silent = now - parse_time(newest["created_at"]) >= STALE_AFTER
+
+    if silent:
+        body = render_stale_body(wf, newest, resumed_by=None)
+        if open_issue is None:
+            return {"op": "open", "title": title, "body": body}
+        if newest["id"] not in stale_reported([open_issue], wf["file"]):
+            # Runs resumed and stopped again between two looks.
+            return {"op": "close_and_open", "number": open_issue["number"],
+                    "comment": render_resumed(newest), "title": title, "body": body}
+        return {"op": "none", "why": "silent, issue already open"}
+
+    if open_issue is not None:
+        return {"op": "close", "number": open_issue["number"],
+                "comment": render_resumed(newest)}
+
+    gap = last_silence(runs, now)
+    if gap and gap[0]["id"] not in stale_reported(recent_issues, wf["file"]):
+        before, after = gap
+        return {"op": "open_and_close", "title": title,
+                "body": render_stale_body(wf, before, resumed_by=after),
+                "comment": render_resumed(after)}
+    return {"op": "none", "why": f"newest run created {newest['created_at']}"}
+
+
 # --- what the issue says -----------------------------------------------------
 
 def render_body(wf: dict, streak: list[dict], recovered_by: dict | None) -> str:
@@ -205,6 +277,39 @@ def render_body(wf: dict, streak: list[dict], recovered_by: dict | None) -> str:
 def render_recovery(success: dict) -> str:
     return (f"回復：{run_link(success)}（{success['created_at']} 予定）が success。"
             "連続失敗が途切れたので閉じます。")
+
+
+def render_stale_body(wf: dict, last: dict, resumed_by: dict | None) -> str:
+    hours = int(STALE_AFTER.total_seconds() // 3600)
+    lines = [
+        f"{MENTION} `{wf['file']}`（{wf['name']}）の定時実行が "
+        f"**{hours} 時間以上始まっていません**。",
+        "",
+        f"最後の定時 run：{run_link(last)}（予定 {last['created_at']}・"
+        f"`{last.get('conclusion')}`）",
+        "",
+    ]
+    if resumed_by is not None:
+        lines += [f"見張りが見る前に再開済み（{run_link(resumed_by)}・予定 "
+                  f"{resumed_by['created_at']}）。止まっていた事実だけを残すため、"
+                  "開いてすぐ閉じます。", ""]
+    lines += [
+        f"cron: {', '.join('`%s`' % c for c in wf['crons'])}",
+        "",
+        "GitHub の定時実行は遅れて発火する（9〜12 月の最大間隔は 31.5 時間）。"
+        "それを超えて止まっているときの候補：workflow が無効化された（Actions の画面で確認）・"
+        "cron が消えた・GitHub 側の障害。",
+        "",
+        "定時 run が再び始まると、見張り（`schedule-watch.yml`）がコメントを付けてこの Issue を閉じます。",
+        "",
+        STALE_MARKER.format(file=wf["file"], run_id=last["id"]),
+    ]
+    return "\n".join(lines)
+
+
+def render_resumed(run: dict) -> str:
+    return (f"再開：{run_link(run)}（{run['created_at']} 予定）が始まった。"
+            "定時実行が戻ったので閉じます。")
 
 
 def run_link(r: dict) -> str:
@@ -298,18 +403,24 @@ def watch(gh, workflows: list[dict], now: datetime, dry_run: bool = False) -> li
     recent = gh.issues("all", pages=1)
     report, errors = [], []
     for wf in workflows:
-        title = TITLE.format(file=wf["file"])
-        mine = [i for i in open_issues if i["title"] == title]
+        def mine(title):
+            found = [i for i in open_issues if i["title"] == title]
+            return found[0] if found else None
         try:
-            action = decide(wf, gh.runs(wf["file"]), mine[0] if mine else None,
+            history = gh.runs(wf["file"])
+            action = decide(wf, history, mine(TITLE.format(file=wf["file"])),
                             recent, now)
+            stale = decide_stale(wf, history, mine(STALE_TITLE.format(file=wf["file"])),
+                                 recent, now)
         except WatchError as e:
             errors.append(str(e))
             continue
-        report.append({"file": wf["file"], **{k: v for k, v in action.items()
-                                               if k in ("op", "number", "why")}})
+        keep = ("op", "number", "why")
+        report.append({"file": wf["file"], **{k: v for k, v in action.items() if k in keep},
+                       "stale": {k: v for k, v in stale.items() if k in keep}})
         if not dry_run:
             apply(gh, action)
+            apply(gh, stale)
     if errors:
         raise WatchError("; ".join(errors))
     return report

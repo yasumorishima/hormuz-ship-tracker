@@ -122,7 +122,8 @@ Sentinel-1 radar (daily, GitHub Actions, no credentials)
   → Detections, scenes and recurring places on the Hugging Face dataset
   → Live map reads the latest pass in the browser (GitHub Pages)
 
-A watcher opens an issue when a scheduled workflow fails twice in a row.
+A watcher opens an issue when a scheduled workflow fails twice in a row, or when
+no scheduled run of it has started for 48 hours.
 
 Local Docker only — not part of the hosted pipeline:
   → Analytics Engine (5-min cycle)

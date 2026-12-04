@@ -6,6 +6,8 @@ name: Watch the scheduled runs
 # This one looks from outside: two or more scheduled runs in a row that did
 # not succeed open an issue mentioning the owner, the same issue is updated
 # rather than opened again, and it is closed once a scheduled run succeeds.
+# A workflow with no scheduled run for 48 hours gets its own issue too (its
+# newest run stays a success, so the streak rule cannot see it).
 # One-off failures still only get GitHub's own mail. Rules: src/watch_schedules.py.
 
 on:

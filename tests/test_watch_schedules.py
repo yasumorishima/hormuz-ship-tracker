@@ -227,7 +227,8 @@ class MissedStreakTest(unittest.TestCase):
         gh = FakeGitHub({"collect.yml": runs("success", start=NOW)
                          + runs("failure", "failure", "success", start=old)})
         watch(gh)
-        self.assertEqual(gh.created, [])
+        # The 49 h without runs is a silence, which StaleTest covers.
+        self.assertEqual([i for i in gh.issues_ if i["title"] == TITLE], [])
 
 
 class BlindnessTest(unittest.TestCase):
@@ -335,6 +336,96 @@ def fire_minutes(cron: str) -> list[int]:
 def widest_gap(crons: list[str]) -> int:
     fires = sorted({m for c in crons for m in fire_minutes(c)})
     return max(b - a for a, b in zip(fires, fires[1:] + [fires[0] + 1440]))
+
+
+STALE_TITLE = ws.STALE_TITLE.format(file="collect.yml")
+H = timedelta(hours=1)
+
+
+def stale_issues(gh):
+    return [i for i in gh.issues_ if i["title"] == STALE_TITLE]
+
+
+class StaleTest(unittest.TestCase):
+    """A workflow that stops being fired keeps a success at its head."""
+
+    def test_fresh_runs_open_nothing(self):
+        gh = FakeGitHub({"collect.yml": runs("success", "success", start=NOW - 47 * H)})
+        watch(gh)
+        self.assertEqual(gh.created, [])
+
+    def test_two_days_of_silence_open_one_issue_that_mails_the_owner(self):
+        history = runs("success", "success", start=NOW - 48 * H)
+        gh = FakeGitHub({"collect.yml": history})
+        watch(gh)
+        [issue] = stale_issues(gh)
+        self.assertEqual(issue["state"], "open")
+        self.assertIn("@yasumorishima", issue["body"])
+        self.assertIn(history[0]["html_url"] + ")", issue["body"])
+        self.assertEqual(len(gh.created), 1)  # not the failure rule too
+
+    def test_silence_is_judged_whatever_the_last_conclusion(self):
+        gh = FakeGitHub({"collect.yml": runs("failure", "success", start=NOW - 50 * H)})
+        watch(gh)
+        self.assertEqual(len(stale_issues(gh)), 1)
+
+    def test_silence_that_goes_on_is_not_reported_again(self):
+        gh = FakeGitHub({"collect.yml": runs("success", start=NOW - 49 * H)})
+        watch(gh)
+        watch(gh, now=NOW + 5 * H)
+        self.assertEqual(len(gh.created), 1)
+        self.assertEqual(gh.updated, [])
+
+    def test_runs_starting_again_close_it(self):
+        old = runs("success", start=NOW - 49 * H)
+        gh = FakeGitHub({"collect.yml": old})
+        watch(gh)
+        gh.runs_by_file["collect.yml"] = runs("success", start=NOW + 1 * H) + old
+        watch(gh, now=NOW + 1 * H)
+        self.assertEqual([i["state"] for i in stale_issues(gh)], ["closed"])
+        self.assertEqual(len(gh.created), 1)  # the gap is not reported twice
+        self.assertIn("再開", gh.comments[-1][1])
+
+    def test_a_silence_slept_through_is_opened_and_closed(self):
+        # GitHub stopping every schedule stops the watcher too.
+        history = runs("success", start=NOW - 1 * H) + runs("success", "success", start=NOW - 60 * H)
+        gh = FakeGitHub({"collect.yml": history})
+        watch(gh)
+        [issue] = stale_issues(gh)
+        self.assertEqual(issue["state"], "closed")
+        self.assertIn(history[1]["html_url"] + ")", issue["body"])  # last run before
+        self.assertIn(history[0]["html_url"] + ")", issue["body"])  # first run after
+        watch(gh, now=NOW + 1 * H)
+        self.assertEqual(len(gh.created), 1)
+
+    def test_a_long_gap_under_the_limit_is_not_reported(self):
+        # 31.5 h (compact.yml, 12-01) is the longest seen while things worked.
+        history = runs("success", start=NOW - 1 * H) + runs("success", start=NOW - 33 * H)
+        gh = FakeGitHub({"collect.yml": history})
+        watch(gh)
+        self.assertEqual(gh.created, [])
+
+    def test_an_old_silence_is_left_alone(self):
+        history = runs("success", start=NOW - 49 * H) + runs("success", start=NOW - 100 * H)
+        gh = FakeGitHub({"collect.yml": history})
+        watch(gh, now=NOW)
+        # the current silence is reported, the one that ended 49 h ago is not
+        self.assertEqual([i["state"] for i in stale_issues(gh)], ["open"])
+
+    def test_stopping_again_after_an_unseen_restart_mails_again(self):
+        first = runs("success", start=NOW - 100 * H)
+        gh = FakeGitHub({"collect.yml": first})
+        watch(gh, now=NOW - 50 * H)
+        gh.runs_by_file["collect.yml"] = runs("success", start=NOW - 49 * H) + first
+        watch(gh)
+        states = [i["state"] for i in stale_issues(gh)]
+        self.assertEqual(states, ["closed", "open"])
+
+    def test_the_limit_is_past_every_cron_period_and_the_delays_seen(self):
+        watched = ws.scheduled_workflows(os.path.join(ROOT, ".github", "workflows"))
+        self.assertGreaterEqual(ws.STALE_AFTER, timedelta(minutes=2 * max(
+            widest_gap(w["crons"]) for w in watched)))
+        self.assertGreater(ws.STALE_AFTER, timedelta(hours=31.5))
 
 
 class TheRealRepositoryTest(unittest.TestCase):
