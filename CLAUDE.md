@@ -18,7 +18,7 @@ HF dataset `yasumorishima/hormuz-ais` に積んで、GitHub Pages の地図（`d
 - **秘密情報は使わない**。`HF_TOKEN` と aisstream のキーは Actions の secrets にだけある。SAR 側は匿名で取れるので、
   smoke も検証も秘密なしで回す（**本番キーをバグ探しに使わない**）。
 - 依存：`pip install -r requirements-test.txt`（SAR の依存も含む・`websockets==15.0.1` と `shapely==2.0.7` は固定のまま緩めない）。
-  検査は `tests.yml` と同じ `unittest.defaultTestLoader.discover("tests")`（12-02 時点で 169 件・skip 1 件でも赤扱い）＋ `python scripts/sar_smoke.py`（実シーン 1 枚）。
+  検査は `tests.yml` と同じ `unittest.defaultTestLoader.discover("tests")`（12-04 時点で 179 件・skip 1 件でも赤扱い）＋ `python scripts/sar_smoke.py`（実シーン 1 枚）。
   **検出器を触る PR は `python scripts/sar_diff.py --stored --scenes 4`（差 0 件が条件）と、変更の A/B 差分（予想を先に書く）を付ける**（`docs/sar_diff.md`）。
   `scripts/generate_sar_water_mask.py` はピーク約 4.4GB（コンテナなら回せる。RPi5 では回せなかった）。
 
@@ -53,7 +53,11 @@ HF dataset `yasumorishima/hormuz-ais` に積んで、GitHub Pages の地図（`d
   （仕様どおり・`TheRealRepositoryTest` の監視対象一覧も直す）。
 - 失敗が続いている最中に Issue を手で閉じると、次の見張りで新しい Issue が開く（＝まだ失敗中の再通知）。
 - **実働確認（10-06）**：PR #15 merge（03:39Z）後の初発火は 7 時間後の 10:47Z（run 37452134102・success・4 workflow とも `none`・Issue なし）。15 分 cron でも実発火は collect 同様に 1 日数回＝通知の遅れは GitHub の schedule 次第。
-- 見えないもの：見張り自身の割り当て失敗（GitHub 本体のメールだけ）・定時 run がそもそも発火しなくなった状態（最新が success のまま止まる＝未検知）。
+- **止まった定時実行（12-04 追加）**：最新の完了した定時 run の予定時刻（created）から `STALE_AFTER`＝48h 以上新しい run が無い → Issue「定時実行が止まっている: <file>」
+  （conclusion は問わない・失敗の連続は別の規則）。run が再び始まったらコメントを付けて close。見張りが寝ている間に 48h 以上の空白が始まって終わったもの
+  （GitHub が定時をまとめて止めると見張りも止まる）は 48h 以内に終わったものだけ開いてすぐ閉じる。重複防止は本文末尾の `<!-- schedule-stale file=… last-run=… -->`（空白の直前の run）。
+  48h の根拠：09-16〜12-04 の定時 run の最大間隔は compact 31.5h・publish 26.2h・collect 25.6h（11 月末から 8.4h → 20h 台に延びた・失敗ではない）。
+- 見えないもの：見張り自身の割り当て失敗・見張りだけが止まった状態（GitHub 本体のメールだけ／何も来ない）。
 
 ## 現在地（2026-11-07 13:30 UTC・cloud で実測）
 
