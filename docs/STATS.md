@@ -1,17 +1,17 @@
 # Collection Statistics
 
-*Auto-updated: 2026-12-05 20:26 UTC*
+*Auto-updated: 2026-12-06 02:40 UTC*
 
 ## Overview
 
 | Metric | Value |
 |---|---|
-| Collection period | 2026-12-03 → 2026-12-05 (1.8 days) |
-| Total positions | 5 |
-| Clean positions | 5 (100%) |
+| Collection period | 2026-12-04 → 2026-12-05 (0.2 days) |
+| Total positions | 3 |
+| Clean positions | 3 (100%) |
 | Anomalous positions | 0 (0%) |
-| Unique vessels | 4 |
-| Avg positions/day | 3 |
+| Unique vessels | 3 |
+| Avg positions/day | 14 |
 | Strait of Hormuz transits | 0 |
 | Total gate crossings | 0 |
 
@@ -19,7 +19,6 @@
 
 | Date | Positions | Vessels |
 |---|---:|---:|
-| 2026-12-03 | 2 | 2 |
 | 2026-12-04 | 2 | 2 |
 | 2026-12-05 | 1 | 1 |
 
@@ -29,7 +28,6 @@ Average positions per hour across all days (clean data only):
 
 ```
   03:00     1  ████████████████████
-  09:00     2  ████████████████████████████████████████
   22:00     2  ████████████████████████████████████████
 ```
 
@@ -41,7 +39,6 @@ No transit events recorded yet.
 
 | Flag | Country | Vessels |
 |---|---|---:|
-| PT | PT | 1 |
 | NL | Netherlands | 1 |
 | IN | India | 1 |
 
@@ -54,10 +51,9 @@ No transit events recorded yet.
 
 | Ship Name | Flag | Type | Positions | First Seen | Last Seen |
 |---|---|---|---:|---|---|
-| VOLVOX OLYMPIA | IN | Unknown | 2 | 2026-12-03 | 2026-12-04 |
 | MCS ROSIE 2 | -- | Unknown | 1 | 2026-12-05 | 2026-12-05 |
 | HAM 318 | NL | Unknown | 1 | 2026-12-04 | 2026-12-04 |
-| ATLANTIS | PT | Unknown | 1 | 2026-12-03 | 2026-12-03 |
+| VOLVOX OLYMPIA | IN | Unknown | 1 | 2026-12-04 | 2026-12-04 |
 
 ## Top Destinations
 
