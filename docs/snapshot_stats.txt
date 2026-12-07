@@ -1,5 +1,5 @@
 # Hormuz Ship Tracker — Snapshot Stats
-Generated: 2026-12-07 02:48:01 UTC
+Generated: 2026-12-07 13:24:08 UTC
 
 Active vessels (30 min): 0
 Unique vessels (24h): 1
