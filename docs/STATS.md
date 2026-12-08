@@ -1,17 +1,17 @@
 # Collection Statistics
 
-*Auto-updated: 2026-12-07 13:24 UTC*
+*Auto-updated: 2026-12-08 04:28 UTC*
 
 ## Overview
 
 | Metric | Value |
 |---|---|
-| Collection period | 2026-12-05 → 2026-12-06 (1.6 days) |
+| Collection period | 2026-12-06 → 2026-12-07 (1.2 days) |
 | Total positions | 2 |
 | Clean positions | 2 (100%) |
 | Anomalous positions | 0 (0%) |
 | Unique vessels | 2 |
-| Avg positions/day | 1 |
+| Avg positions/day | 2 |
 | Strait of Hormuz transits | 0 |
 | Total gate crossings | 0 |
 
@@ -19,16 +19,16 @@
 
 | Date | Positions | Vessels |
 |---|---:|---:|
-| 2026-12-05 | 1 | 1 |
 | 2026-12-06 | 1 | 1 |
+| 2026-12-07 | 1 | 1 |
 
 ## Hourly Traffic Pattern (UTC)
 
 Average positions per hour across all days (clean data only):
 
 ```
-  03:00     1  ████████████████████████████████████████
   18:00     1  ████████████████████████████████████████
+  23:00     1  ████████████████████████████████████████
 ```
 
 ## Gate Crossings by Day
@@ -39,6 +39,7 @@ No transit events recorded yet.
 
 | Flag | Country | Vessels |
 |---|---|---:|
+| MH | Marshall Is. | 1 |
 
 ## Vessel Types
 
@@ -49,8 +50,8 @@ No transit events recorded yet.
 
 | Ship Name | Flag | Type | Positions | First Seen | Last Seen |
 |---|---|---|---:|---|---|
-| MCS ROSIE 2 | -- | Unknown | 1 | 2026-12-05 | 2026-12-05 |
 | LLANDDWYN ISLAND | -- | Unknown | 1 | 2026-12-06 | 2026-12-06 |
+| MOONLIGHT | MH | Unknown | 1 | 2026-12-07 | 2026-12-07 |
 
 ## Top Destinations
 
