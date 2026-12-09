@@ -1,12 +1,12 @@
 # Collection Statistics
 
-*Auto-updated: 2026-12-08 18:18 UTC*
+*Auto-updated: 2026-12-09 05:40 UTC*
 
 ## Overview
 
 | Metric | Value |
 |---|---|
-| Collection period | 2026-12-06 → 2026-12-07 (1.2 days) |
+| Collection period | 2026-12-07 → 2026-12-09 (1.2 days) |
 | Total positions | 2 |
 | Clean positions | 2 (100%) |
 | Anomalous positions | 0 (0%) |
@@ -19,15 +19,15 @@
 
 | Date | Positions | Vessels |
 |---|---:|---:|
-| 2026-12-06 | 1 | 1 |
 | 2026-12-07 | 1 | 1 |
+| 2026-12-09 | 1 | 1 |
 
 ## Hourly Traffic Pattern (UTC)
 
 Average positions per hour across all days (clean data only):
 
 ```
-  18:00     1  ████████████████████████████████████████
+  05:00     1  ████████████████████████████████████████
   23:00     1  ████████████████████████████████████████
 ```
 
@@ -40,6 +40,7 @@ No transit events recorded yet.
 | Flag | Country | Vessels |
 |---|---|---:|
 | MH | Marshall Is. | 1 |
+| IN | India | 1 |
 
 ## Vessel Types
 
@@ -50,7 +51,7 @@ No transit events recorded yet.
 
 | Ship Name | Flag | Type | Positions | First Seen | Last Seen |
 |---|---|---|---:|---|---|
-| LLANDDWYN ISLAND | -- | Unknown | 1 | 2026-12-06 | 2026-12-06 |
+| VOLVOX OLYMPIA | IN | Unknown | 1 | 2026-12-09 | 2026-12-09 |
 | MOONLIGHT | MH | Unknown | 1 | 2026-12-07 | 2026-12-07 |
 
 ## Top Destinations
