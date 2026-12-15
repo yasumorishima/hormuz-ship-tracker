@@ -1,17 +1,17 @@
 # Collection Statistics
 
-*Auto-updated: 2026-12-14 13:58 UTC*
+*Auto-updated: 2026-12-15 12:06 UTC*
 
 ## Overview
 
 | Metric | Value |
 |---|---|
-| Collection period | 2026-12-12 → 2026-12-14 (1.8 days) |
-| Total positions | 5 |
-| Clean positions | 5 (100%) |
+| Collection period | 2026-12-13 → 2026-12-14 (1.2 days) |
+| Total positions | 2 |
+| Clean positions | 2 (100%) |
 | Anomalous positions | 0 (0%) |
-| Unique vessels | 4 |
-| Avg positions/day | 3 |
+| Unique vessels | 1 |
+| Avg positions/day | 2 |
 | Strait of Hormuz transits | 0 |
 | Total gate crossings | 0 |
 
@@ -19,7 +19,6 @@
 
 | Date | Positions | Vessels |
 |---|---:|---:|
-| 2026-12-12 | 3 | 3 |
 | 2026-12-13 | 1 | 1 |
 | 2026-12-14 | 1 | 1 |
 
@@ -28,9 +27,8 @@
 Average positions per hour across all days (clean data only):
 
 ```
-  00:00     1  █████████████
-  05:00     1  █████████████
-  08:00     3  ████████████████████████████████████████
+  00:00     1  ████████████████████████████████████████
+  05:00     1  ████████████████████████████████████████
 ```
 
 ## Gate Crossings by Day
@@ -53,9 +51,6 @@ No transit events recorded yet.
 | Ship Name | Flag | Type | Positions | First Seen | Last Seen |
 |---|---|---|---:|---|---|
 | CODE 8 | AE | Unknown | 2 | 2026-12-13 | 2026-12-14 |
-| MCS ROSIE 2 | -- | Unknown | 1 | 2026-12-12 | 2026-12-12 |
-| LLANDDWYN ISLAND | -- | Unknown | 1 | 2026-12-12 | 2026-12-12 |
-| AK ROYALTY | -- | Unknown | 1 | 2026-12-12 | 2026-12-12 |
 
 ## Top Destinations
 
