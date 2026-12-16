@@ -4,7 +4,7 @@
 HF dataset `yasumorishima/hormuz-ais` に積んで、GitHub Pages の地図（`docs/`）がブラウザから HF を直接読む。
 設計の根拠は `docs/PIPELINE.md` が正。
 
-## 🔴 進め方（2026-09-24 から Claude Code cloud で進める）
+## 進め方（2026-09-24 から Claude Code cloud で進める）
 
 - **作業は cloud だけで完結させる**。ユーザーの PC・Raspberry Pi には依存しない（旧作業クローンは RPi5 にあったが使わない）。
 - この repo は **public**＝Actions の分数は無制限。収集・統合・公開は Actions の schedule が自走しているので、cloud は**開発と検証**を担う。
@@ -149,7 +149,7 @@ HF dataset `yasumorishima/hormuz-ais` に積んで、GitHub Pages の地図（`d
   結果と一緒に残す（`docs/sar_survey.json` のように）。09-28（17 シーン・9 パス）と 11-07（74 シーン・37 パス）の生の率は並べず、
   偶然との差で比べる。
 
-## 🔴 主張の前に必ず併記すること
+## 主張の前に必ず併記すること
 
 ①AIS の窓と窓の間は未観測 ②transit 検知は hosted 側では走っていない（`transit_events` は構造的にゼロ）
 ③船の静的情報は build 時に同じ MMSI の直近の非空値で埋めている ④**SAR は 2 日に 1 枚の瞬間であって連続航跡ではない**
@@ -163,7 +163,7 @@ HF dataset `yasumorishima/hormuz-ais` に積んで、GitHub Pages の地図（`d
 - **GSHHG は public domain ではなく LGPLv3**。陸マスクは WorldCover（CC BY 4.0・出典併記）。
 - HF の split 名は `train` のまま（改名すると既存の `split="train"` 利用が壊れる）。カードの `data_files` は具体パスを先頭に。
 
-## 🔴 踏んだ穴（再発させない）
+## 踏んだ穴（再発させない）
 
 SAR：
 - **`WarpedVRT` に `transform`/`width`/`height` を GCP と一緒に渡すと、定数画像が返って例外も出ない**。GCP 付きの S1 GRD は
