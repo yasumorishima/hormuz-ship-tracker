@@ -1,16 +1,16 @@
 # Collection Statistics
 
-*Auto-updated: 2026-12-17 12:58 UTC*
+*Auto-updated: 2026-12-17 19:44 UTC*
 
 ## Overview
 
 | Metric | Value |
 |---|---|
-| Collection period | 2026-12-15 → 2026-12-17 (1.4 days) |
-| Total positions | 4 |
-| Clean positions | 4 (100%) |
+| Collection period | 2026-12-15 → 2026-12-17 (2.1 days) |
+| Total positions | 7 |
+| Clean positions | 7 (100%) |
 | Anomalous positions | 0 (0%) |
-| Unique vessels | 3 |
+| Unique vessels | 4 |
 | Avg positions/day | 3 |
 | Strait of Hormuz transits | 0 |
 | Total gate crossings | 0 |
@@ -21,7 +21,7 @@
 |---|---:|---:|
 | 2026-12-15 | 1 | 1 |
 | 2026-12-16 | 2 | 1 |
-| 2026-12-17 | 1 | 1 |
+| 2026-12-17 | 4 | 3 |
 
 ## Hourly Traffic Pattern (UTC)
 
@@ -30,6 +30,7 @@ Average positions per hour across all days (clean data only):
 ```
   00:00     1  ████████████████████████████████████████
   07:00     1  ████████████████████████████████████████
+  13:00     1  ████████████████████████████████████████
   16:00     1  ████████████████████████████████████████
   18:00     1  ████████████████████████████████████████
 ```
@@ -43,6 +44,7 @@ No transit events recorded yet.
 | Flag | Country | Vessels |
 |---|---|---:|
 | VC | St. Vincent | 1 |
+| MH | Marshall Is. | 1 |
 | KM | Comoros | 1 |
 | AE | UAE | 1 |
 
@@ -55,8 +57,9 @@ No transit events recorded yet.
 
 | Ship Name | Flag | Type | Positions | First Seen | Last Seen |
 |---|---|---|---:|---|---|
-| LUCIEN | VC | Unknown | 2 | 2026-12-16 | 2026-12-16 |
+| LUCIEN | VC | Unknown | 4 | 2026-12-16 | 2026-12-17 |
 | CODE 8 | AE | Unknown | 1 | 2026-12-15 | 2026-12-15 |
+| MOONLIGHT | MH | Unknown | 1 | 2026-12-17 | 2026-12-17 |
 | YEKTA 4 | KM | Unknown | 1 | 2026-12-17 | 2026-12-17 |
 
 ## Top Destinations
