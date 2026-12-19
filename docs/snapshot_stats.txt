@@ -1,8 +1,8 @@
 # Hormuz Ship Tracker — Snapshot Stats
-Generated: 2026-12-19 05:06:12 UTC
+Generated: 2026-12-19 11:59:19 UTC
 
 Active vessels (30 min): 0
-Unique vessels (24h): 4
+Unique vessels (24h): 3
 Total position records: 11
 Strait transits (24h): IN 0 / OUT 0
 
