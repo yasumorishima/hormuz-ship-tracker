@@ -1,17 +1,17 @@
 # Collection Statistics
 
-*Auto-updated: 2026-12-20 17:19 UTC*
+*Auto-updated: 2026-12-20 21:34 UTC*
 
 ## Overview
 
 | Metric | Value |
 |---|---|
-| Collection period | 2026-12-18 → 2026-12-19 (1.5 days) |
-| Total positions | 7 |
-| Clean positions | 7 (100%) |
+| Collection period | 2026-12-18 → 2026-12-20 (2.7 days) |
+| Total positions | 8 |
+| Clean positions | 8 (100%) |
 | Anomalous positions | 0 (0%) |
 | Unique vessels | 5 |
-| Avg positions/day | 5 |
+| Avg positions/day | 3 |
 | Strait of Hormuz transits | 0 |
 | Total gate crossings | 0 |
 
@@ -21,6 +21,7 @@
 |---|---:|---:|
 | 2026-12-18 | 5 | 4 |
 | 2026-12-19 | 2 | 2 |
+| 2026-12-20 | 1 | 1 |
 
 ## Hourly Traffic Pattern (UTC)
 
@@ -55,8 +56,8 @@ No transit events recorded yet.
 
 | Ship Name | Flag | Type | Positions | First Seen | Last Seen |
 |---|---|---|---:|---|---|
+| VOLVOX OLYMPIA | IN | Unknown | 3 | 2026-12-18 | 2026-12-20 |
 | AK ROYALTY | -- | Unknown | 2 | 2026-12-18 | 2026-12-18 |
-| VOLVOX OLYMPIA | IN | Unknown | 2 | 2026-12-18 | 2026-12-19 |
 | LLANDDWYN ISLAND | -- | Unknown | 1 | 2026-12-18 | 2026-12-18 |
 | LUCIEN | VC | Unknown | 1 | 2026-12-18 | 2026-12-18 |
 | CODE 8 | AE | Unknown | 1 | 2026-12-19 | 2026-12-19 |
