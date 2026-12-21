@@ -1,16 +1,16 @@
 # Collection Statistics
 
-*Auto-updated: 2026-12-20 21:34 UTC*
+*Auto-updated: 2026-12-21 05:34 UTC*
 
 ## Overview
 
 | Metric | Value |
 |---|---|
-| Collection period | 2026-12-18 → 2026-12-20 (2.7 days) |
-| Total positions | 8 |
-| Clean positions | 8 (100%) |
+| Collection period | 2026-12-19 → 2026-12-21 (2.0 days) |
+| Total positions | 5 |
+| Clean positions | 5 (100%) |
 | Anomalous positions | 0 (0%) |
-| Unique vessels | 5 |
+| Unique vessels | 4 |
 | Avg positions/day | 3 |
 | Strait of Hormuz transits | 0 |
 | Total gate crossings | 0 |
@@ -19,9 +19,9 @@
 
 | Date | Positions | Vessels |
 |---|---:|---:|
-| 2026-12-18 | 5 | 4 |
 | 2026-12-19 | 2 | 2 |
 | 2026-12-20 | 1 | 1 |
+| 2026-12-21 | 2 | 2 |
 
 ## Hourly Traffic Pattern (UTC)
 
@@ -29,10 +29,8 @@ Average positions per hour across all days (clean data only):
 
 ```
   01:00     1  ████████████████████████████████████████
-  07:00     1  ████████████████████████████████████████
   13:00     1  ████████████████████████████████████████
   18:00     1  ████████████████████████████████████████
-  22:00     1  ████████████████████████████████████████
 ```
 
 ## Gate Crossings by Day
@@ -43,7 +41,7 @@ No transit events recorded yet.
 
 | Flag | Country | Vessels |
 |---|---|---:|
-| VC | St. Vincent | 1 |
+| NL | Netherlands | 1 |
 | IN | India | 1 |
 | AE | UAE | 1 |
 
@@ -56,10 +54,9 @@ No transit events recorded yet.
 
 | Ship Name | Flag | Type | Positions | First Seen | Last Seen |
 |---|---|---|---:|---|---|
-| VOLVOX OLYMPIA | IN | Unknown | 3 | 2026-12-18 | 2026-12-20 |
-| AK ROYALTY | -- | Unknown | 2 | 2026-12-18 | 2026-12-18 |
-| LLANDDWYN ISLAND | -- | Unknown | 1 | 2026-12-18 | 2026-12-18 |
-| LUCIEN | VC | Unknown | 1 | 2026-12-18 | 2026-12-18 |
+| VOLVOX OLYMPIA | IN | Unknown | 2 | 2026-12-19 | 2026-12-20 |
+| COASTAL RANGER | NL | Unknown | 1 | 2026-12-21 | 2026-12-21 |
+| AK ROYALTY | -- | Unknown | 1 | 2026-12-21 | 2026-12-21 |
 | CODE 8 | AE | Unknown | 1 | 2026-12-19 | 2026-12-19 |
 
 ## Top Destinations
