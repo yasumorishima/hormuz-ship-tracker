@@ -7,6 +7,7 @@ matches the one the rendered snapshots are drawn on, and nothing would say so.
 """
 
 import hashlib
+import json
 import re
 import sys
 import unittest
@@ -192,6 +193,54 @@ class PageTest(unittest.TestCase):
                      "esc(val)"):
             self.assertIn(expr, self.js)
         for expr in ("esc(e.message)}.`", "esc(label(p))", "esc(age)"):
+            self.assertIn(expr, self.js)
+
+
+class ReplayTest(unittest.TestCase):
+    def setUp(self):
+        self.html = " ".join(PAGE.read_text(encoding="utf-8").replace("&nbsp;", " ").split())
+        self.js = (ROOT / "docs" / "replay.js").read_text(encoding="utf-8")
+        self.data = json.loads((ROOT / "docs" / "replay.json").read_text(encoding="utf-8"))
+
+    def test_the_page_says_what_the_replay_is_not(self):
+        for phrase in ("History, not now", "Dubai, hardly ever the strait",
+                       "not the route sailed", "not the same as gone",
+                       "Circles in two passes are not matched"):
+            self.assertIn(phrase, self.html)
+
+    def test_the_dates_on_the_page_are_the_dates_in_the_file(self):
+        self.assertEqual(self.data["start"], "2026-03-14")
+        self.assertEqual(len(self.data["hours"]), 29 * 24)
+        self.assertIn("14 March to 11 April 2026", self.html)
+
+    def test_no_false_position_is_in_the_file(self):
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import build_replay as b
+        rows = [r for h in self.data["hours"] for r in h]
+        self.assertGreater(len(rows), 10000)
+        for i, lat, lon, speed in rows:
+            self.assertLess(speed, b.MAX_SPEED_KN)
+            self.assertGreater(b.metres_from(lat, lon, b.FALSE_FIX), b.FALSE_FIX_M - 10)
+            self.assertLess(i, len(self.data["vessels"]))
+
+    def test_the_builder_keeps_the_last_position_of_each_hour(self):
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import build_replay as b
+        import pandas as pd
+        cols = ["mmsi", "timestamp", "latitude", "longitude", "speed",
+                "ship_name", "ship_type", "flag"]
+        got = b.build(pd.DataFrame([
+            (1, "2026-03-14T06:50:00", 25.2, 55.0, 5.0, "A", 80.0, "PA"),
+            (1, "2026-03-14T06:10:00", 25.1, 55.0, 5.0, "", None, "PA"),
+            (1, "2026-03-14T06:55:00", 25.9, 55.0, 102.3, "A", 80.0, "PA"),
+            (2, "2026-03-14T06:20:00", 25.5516, 55.3814, 0.0, "B", 70.0, "PA"),
+        ], columns=cols))
+        self.assertEqual(got["vessels"], [[1, "A", 80, "PA"]])
+        self.assertEqual(got["hours"][6], [[0, 25.2, 55.0, 5.0]])
+        self.assertEqual(sum(map(len, got["hours"])), 1)
+
+    def test_vessel_names_are_escaped(self):
+        for expr in ("esc(name ||", "esc(val)", "esc(text)"):
             self.assertIn(expr, self.js)
 
 

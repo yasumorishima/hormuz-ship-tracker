@@ -21,7 +21,7 @@ HF dataset `yasumorishima/hormuz-ais` に積んで、GitHub Pages の地図（`d
 - **秘密情報は使わない**。`HF_TOKEN` と aisstream のキーは Actions の secrets にだけある。SAR 側は匿名で取れるので、
   smoke も検証も秘密なしで回す（**本番キーをバグ探しに使わない**）。
 - 依存：`pip install -r requirements-test.txt`（SAR の依存も含む・`websockets==15.0.1` と `shapely==2.0.7` は固定のまま緩めない）。
-  検査は `tests.yml` と同じ `unittest.defaultTestLoader.discover("tests")`（12-22 時点で 190 件・skip 1 件でも赤扱い）＋ `python scripts/sar_smoke.py`（実シーン 1 枚）。
+  検査は `tests.yml` と同じ `unittest.defaultTestLoader.discover("tests")`（12-22 時点で 195 件・skip 1 件でも赤扱い）＋ `python scripts/sar_smoke.py`（実シーン 1 枚）。
   **検出器を触る PR は `python scripts/sar_diff.py --stored --scenes 4`（差 0 件が条件）と、変更の A/B 差分（予想を先に書く）を付ける**（`docs/sar_diff.md`）。
   `scripts/generate_sar_water_mask.py` はピーク約 4.4GB（コンテナなら回せる。RPi5 では回せなかった）。
 
@@ -121,6 +121,9 @@ HF dataset `yasumorishima/hormuz-ais` に積んで、GitHub Pages の地図（`d
    places.parquet は 11-28 に HF で確認済み。地図のオレンジ層は 12-02 に目視確認（13 件）。
    （12-22 追加）**過去のパスを見る**：`sar/passes/v1/passes.parquet`（`sar_places.build_passes`・地点表と同じコミット・表が HF に無ければ新シーンが無くても作る）。
    地図は日付で切り替え、取得スロット別に 4 枚の推移グラフ。**数を比べてよいのは同じスロットの中だけ**（スロット内の採点水面は 1% 以内・スロット間は箱の 30–96%）。
+   （12-22 追加）**スライダー**：地図の上に 2 つの表示。「Radar, by date」＝通過を日付順に動かす（再生は同じ軌道だけ）、
+   「Ship movements, by hour」＝2026-03-14〜04-11 の AIS 保存分を日と時刻で再生（`docs/replay.js`・`docs/replay.json`＝`scripts/build_replay.py` を手で実行・
+   ドバイ沖で海峡はほぼ無い・偽位置 25.5516N 55.3814E から 300m 以内は除く）。過去の AIS と今日のデータは同時に描かない。
    **荒れた海で数が減る**（sea_median_dn との順位相関 −0.28〜−0.72・4 スロット全部負・67 パス）＝減少を「船が減った」と言わない。
    **14:1x の減少は調べた**（12-22・計画を先に commit・`docs/sar_trend.md`・`scripts/sar_trend.py`／`sar_trend_year.py`）：
    −11%/30 日（95% −15〜−7）。海の荒れでは説明できず、6 つの 0.3° セルに集中（他は −4%・区間は 0 を含む）、選定に使っていない他 3 スロットでも同じセルが減る。

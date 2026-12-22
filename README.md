@@ -49,8 +49,10 @@ free and needs no account: **151 scenes from 2026-09-09 to 12-21** so far
 (checked against the catalogue on 2026-12-22, it held every scene). A 200 km box is
 cut out of each 702 MB file by byte range, and vessel-sized bright objects are
 picked out against a local background. The [live map](https://yasumorishima.github.io/hormuz-ship-tracker/)
-draws the latest pass, and can step back through every earlier one, with a
-chart per satellite track of how the count has moved.
+draws the latest pass, and a slider plays through every earlier one by date,
+with a chart per satellite track of how the count has moved. A second slider
+plays **ship movements hour by hour**, from the weeks AIS was collected round
+the clock (14 March to 11 April 2026) — off Dubai, hardly ever in the strait.
 
 What a circle on that map is not: **a ship count, or a track**. It is one
 instant, and a bright object the size of a vessel. Within 1 km of the shore
