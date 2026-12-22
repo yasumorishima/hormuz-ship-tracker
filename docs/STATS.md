@@ -1,16 +1,16 @@
 # Collection Statistics
 
-*Auto-updated: 2026-12-21 22:38 UTC*
+*Auto-updated: 2026-12-22 06:41 UTC*
 
 ## Overview
 
 | Metric | Value |
 |---|---|
-| Collection period | 2026-12-19 → 2026-12-21 (2.0 days) |
-| Total positions | 5 |
-| Clean positions | 5 (100%) |
+| Collection period | 2026-12-20 → 2026-12-21 (1.2 days) |
+| Total positions | 4 |
+| Clean positions | 4 (100%) |
 | Anomalous positions | 0 (0%) |
-| Unique vessels | 4 |
+| Unique vessels | 3 |
 | Avg positions/day | 3 |
 | Strait of Hormuz transits | 0 |
 | Total gate crossings | 0 |
@@ -19,18 +19,17 @@
 
 | Date | Positions | Vessels |
 |---|---:|---:|
-| 2026-12-19 | 2 | 2 |
 | 2026-12-20 | 1 | 1 |
-| 2026-12-21 | 2 | 2 |
+| 2026-12-21 | 3 | 2 |
 
 ## Hourly Traffic Pattern (UTC)
 
 Average positions per hour across all days (clean data only):
 
 ```
-  01:00     1  ████████████████████████████████████████
-  13:00     1  ████████████████████████████████████████
-  18:00     1  ████████████████████████████████████████
+  01:00     2  ████████████████████████████████████████
+  18:00     1  ████████████████████
+  23:00     1  ████████████████████
 ```
 
 ## Gate Crossings by Day
@@ -43,7 +42,6 @@ No transit events recorded yet.
 |---|---|---:|
 | NL | Netherlands | 1 |
 | IN | India | 1 |
-| AE | UAE | 1 |
 
 ## Vessel Types
 
@@ -54,10 +52,9 @@ No transit events recorded yet.
 
 | Ship Name | Flag | Type | Positions | First Seen | Last Seen |
 |---|---|---|---:|---|---|
-| VOLVOX OLYMPIA | IN | Unknown | 2 | 2026-12-19 | 2026-12-20 |
+| AK ROYALTY | -- | Unknown | 2 | 2026-12-21 | 2026-12-21 |
 | COASTAL RANGER | NL | Unknown | 1 | 2026-12-21 | 2026-12-21 |
-| AK ROYALTY | -- | Unknown | 1 | 2026-12-21 | 2026-12-21 |
-| CODE 8 | AE | Unknown | 1 | 2026-12-19 | 2026-12-19 |
+| VOLVOX OLYMPIA | IN | Unknown | 1 | 2026-12-20 | 2026-12-20 |
 
 ## Top Destinations
 
