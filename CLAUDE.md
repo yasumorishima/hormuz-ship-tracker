@@ -10,6 +10,9 @@ HF dataset `yasumorishima/hormuz-ais` に積んで、GitHub Pages の地図（`d
 - この repo は **public**＝Actions の分数は無制限。収集・統合・公開は Actions の schedule が自走しているので、cloud は**開発と検証**を担う。
 - cloud から workflow の dispatch はできない（403）。run の状態は GitHub MCP で読む。変更は作業ブランチ → PR → **自分で merge**。
 - merge したら master の run（`tests.yml` と、触った workflow の次回実行）を見るまで「完了」と言わない。
+- **ほかのセッションへの依頼文・連絡文は、必ず先頭で自分のセッションの ID と URL を名乗る**（ユーザーが貼り付ける文案も、直接送るメッセージも同じ）。
+  書式：「依頼元：<セッション名>／ID：`session_…`／URL：`https://claude.ai/code/session_…`」。ID は `get_session`（引数なし）で確かめる。
+  ローカルへの依頼は、直接送らずにチャットへ文案を書く（12-22 に両方間違えた）。
 - **ネットワーク**：必要な外部ホストは `planetarycomputer.microsoft.com`（STAC 検索・SAS 署名・匿名）、
   `sentinel1euwest.blob.core.windows.net`（S1 GRD の COG）、`ai4edataeuwest.blob.core.windows.net`（ESA WorldCover・マスク生成だけ）、
   `huggingface.co` 系（読み取りは匿名）。**cloud 環境「クラウド許可1」はネットワーク制限なし（unrestricted）**＝許可リストの話は不要
