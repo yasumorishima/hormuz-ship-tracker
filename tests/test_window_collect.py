@@ -286,6 +286,36 @@ class EmptyWindowTest(WindowTest):
         self.assertEqual(await self.run_main(handler), 1,
                          "a silent stream with no confirmation should fail")
 
+    # ---- the thirty-minute window (2026-12-22)
+
+    async def test_a_vessel_is_kept_again_after_the_interval_not_once_per_window(self):
+        """With one row per window, thirty minutes would show no movement."""
+        async def handler(ws):
+            await ws.recv()
+            for _ in range(4):
+                await ws.send(frame(111111111))
+                await ws.send(frame(111111111))
+                await asyncio.sleep(0.4)
+            await hold(ws)
+
+        await self._serve(handler)
+        interval = window_collect.POSITION_INTERVAL_SEC
+        window_collect.POSITION_INTERVAL_SEC = 0.3
+        try:
+            rows, summary = await window_collect.collect_window("key", 2.5)
+        finally:
+            window_collect.POSITION_INTERVAL_SEC = interval
+        self.assertEqual(len(rows), 4)
+        self.assertEqual(summary["vessels_kept"], 1)
+
+    def test_the_job_outlives_the_window_it_is_asked_for(self):
+        import re
+        yml = (Path(__file__).resolve().parent.parent / ".github" / "workflows"
+               / "collect.yml").read_text(encoding="utf-8")
+        seconds = int(re.search(r"inputs\.seconds \|\| '(\d+)'", yml).group(1))
+        minutes = int(re.search(r"timeout-minutes: (\d+)", yml).group(1))
+        self.assertGreaterEqual(minutes * 60, seconds + 600)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

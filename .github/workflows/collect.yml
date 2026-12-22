@@ -1,13 +1,16 @@
 name: Collect AIS window
 
 # aisstream.io only pushes, so there is no endpoint to poll for "the current
-# fleet". This opens the stream for a few minutes, keeps one position per
-# vessel, and writes that sample to the Hub dataset. It is a sample of the
+# fleet". This opens the stream for 30 minutes, keeps one position per vessel
+# every two minutes, and writes that sample to the Hub dataset. It is a sample of the
 # fleet, not a continuous track — see docs/PIPELINE.md.
 
 on:
   schedule:
     # Off the hour on purpose: scheduled runs are delayed most at :00.
+    # The window is longer than this interval. GitHub starts a few runs a day,
+    # never two within 110 minutes in 418 runs to 2026-12-22, so they do not
+    # overlap; if they ever did, the concurrency group below queues them.
     - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
     inputs:
@@ -18,7 +21,7 @@ on:
       seconds:
         description: 'how long to hold the connection'
         required: false
-        default: '180'
+        default: '1800'
         type: string
       probe:
         description: 'measure only, upload nothing'
@@ -41,7 +44,7 @@ concurrency:
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 45
     env:
       CONFIGURED: >-
         ${{ secrets.AISSTREAM_API_KEY != '' && secrets.HF_TOKEN != '' }}
@@ -75,7 +78,7 @@ jobs:
           AISSTREAM_API_KEY: ${{ secrets.AISSTREAM_API_KEY }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           # Via env, never interpolated into the script itself.
-          WINDOW_SECONDS: ${{ inputs.seconds || '180' }}
+          WINDOW_SECONDS: ${{ inputs.seconds || '1800' }}
           AIS_BBOX: ${{ inputs.bbox }}
           PROBE_FLAG: ${{ inputs.probe && '--probe' || '' }}
         run: |

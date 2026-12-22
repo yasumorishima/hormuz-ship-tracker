@@ -15,7 +15,7 @@ Collection, storage and publishing all run on free hosted infrastructure — Git
 > inside the strait (55.8–57.5E, 25.8–27.0N)**, the last of them on 10-21.
 > December brought 1 to 5 positions a day.
 >
-> The AIS collector keeps sampling every fifteen minutes, so it picks coverage
+> The AIS collector keeps sampling a few times a day, so it picks coverage
 > up by itself if it grows. **A second collector watches the same water with
 > radar**, which needs nobody to be listening and nothing to be transmitting —
 > see [Radar](#radar-when-nobody-is-listening) below. The images in this
@@ -123,7 +123,7 @@ geometry ([docs/sar_diff.md](docs/sar_diff.md)).
 ## Architecture
 
 ```
-aisstream.io (WebSocket, sampled in 180-sec windows by GitHub Actions)
+aisstream.io (WebSocket, sampled in 30-min windows by GitHub Actions)
   → Land Filter (Natural Earth 10m + Shapely)
   → Parquet shards on the Hugging Face dataset (record of truth)
   → SQLite (rebuilt per run: positions only)

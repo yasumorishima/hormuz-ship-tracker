@@ -100,7 +100,7 @@ function ago(iso) {
 }
 
 const KIND = {
-  window: 'the most recent 180-second collection window',
+  window: 'the most recent collection window',
   day: 'the most recent compacted day',
   archive: 'the 2026-03 to 2026-04 archive, collected continuously on a Raspberry Pi',
 };
