@@ -1,7 +1,7 @@
 // Moving through time: a play button, and the hour-by-hour replay of the
 // 2026-03/04 AIS archive (docs/replay.json, scripts/build_replay.py).
 
-const HOUR = 3600000;
+export const HOUR = 3600000;
 const TRAIL_HOURS = 3;
 // A straight line between two hourly positions that would need more than this
 // is a false position, not a voyage; the same limit as the speed filter.
@@ -35,12 +35,25 @@ export function player(button, step, delay, onStart = () => {}) {
   return { stop, playing: () => run !== 0 };
 }
 
+/** Write about five dates under a time slider, each where its midnight is. */
+export function dateMarks(scale, start, end, left) {
+  const DAY = 24 * HOUR;
+  const every = Math.max(1, Math.ceil((end - start) / DAY / 5));
+  for (let t = Math.ceil(start / DAY) * DAY; t <= end - 0.04 * (end - start); t += every * DAY) {
+    const el = document.createElement('span');
+    el.style.left = left(t);
+    const d = new Date(t);
+    el.textContent = `${d.getUTCMonth() + 1}/${d.getUTCDate()}`;
+    scale.append(el);
+  }
+}
+
 const km = (a, b) => Math.hypot((a[1] - b[1]) * 110.95,
   (a[2] - b[2]) * 111.32 * Math.cos(a[1] * Math.PI / 180));
 
 export function setupReplay({ map, esc, typeOf }) {
   const $ = id => document.getElementById(id);
-  const [dayBar, hourBar, now, note] = ['day', 'hour', 'replay-now', 'replay-note'].map($);
+  const [bar, now, note] = ['hours', 'replay-now', 'replay-note'].map($);
   const layer = L.layerGroup();
   let data = null;
   let at = 0;
@@ -51,15 +64,13 @@ export function setupReplay({ map, esc, typeOf }) {
   function draw() {
     layer.clearLayers();
     const here = data.hours[at];
-    dayBar.value = Math.floor(at / 24);
-    hourBar.value = at % 24;
+    bar.value = at;
     const when = date(at);
     const text = `${when.slice(0, 10)} ${when.slice(11, 13)}:00–${when.slice(11, 13)}:59 UTC`;
-    dayBar.setAttribute('aria-valuetext', when.slice(0, 10));
-    hourBar.setAttribute('aria-valuetext', text);
+    bar.setAttribute('aria-valuetext', text);
     $('hour-back').disabled = at <= 0;
     $('hour-on').disabled = at >= data.hours.length - 1;
-    now.innerHTML = `<b>${esc(text)}</b> — ` + (here.length
+    now.innerHTML = `<b class="clock">${esc(text)}</b> ` + (here.length
       ? `<b>${here.length}</b> ${here.length === 1 ? 'vessel' : 'vessels'} heard`
       : 'nothing received this hour: unknown, not empty');
 
@@ -96,14 +107,13 @@ export function setupReplay({ map, esc, typeOf }) {
     if (at >= data.hours.length - 1) return false;
     go(at + 1);
     return true;
-  }, 450, () => { if (at >= data.hours.length - 1) go(0); });
+  }, 250, () => { if (at >= data.hours.length - 1) go(0); });
   const byHand = h => { if (data) { play.stop(); go(h); } };
-  dayBar.addEventListener('input', () => byHand(Number(dayBar.value) * 24 + at % 24));
-  hourBar.addEventListener('input', () => byHand(Math.floor(at / 24) * 24 + Number(hourBar.value)));
+  bar.addEventListener('input', () => byHand(Number(bar.value)));
   $('hour-back').addEventListener('click', () => byHand(at - 1));
   $('hour-on').addEventListener('click', () => byHand(at + 1));
 
-  const controls = [dayBar, hourBar, $('hour-back'), $('hour-on'), $('replay-play')];
+  const controls = [bar, $('hour-back'), $('hour-on'), $('replay-play')];
   let shown = false;
   return {
     async open() {
@@ -120,7 +130,10 @@ export function setupReplay({ map, esc, typeOf }) {
           console.error(e);
           return;
         }
-        dayBar.max = data.hours.length / 24 - 1;
+        bar.max = data.hours.length - 1;
+        const t0 = Date.parse(`${data.start}T00:00:00Z`);
+        const t1 = t0 + (data.hours.length - 1) * HOUR;
+        dateMarks($('replay-scale'), t0, t1, t => `${100 * (t - t0) / (t1 - t0)}%`);
         for (const c of controls) c.disabled = false;
         at = data.hours.findIndex(h => h.length);
       }

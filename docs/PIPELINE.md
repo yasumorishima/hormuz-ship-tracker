@@ -291,8 +291,10 @@ Within a slot the scored water stays within 1%. Sea brightness
 so a rough day hides targets: a fall in the count is not by itself fewer ships.
 The page says so next to the charts.
 
-A slider runs over the passes by date. Play keeps to one track, because across
-tracks circles come and go with what the satellite looked at.
+A slider runs over time, an hour a step, not over the list of passes. The map
+shows the last pass before that hour and fades it as it ages, because between
+passes nothing was observed. Across tracks circles also come and go with what
+the satellite looked at; a box limits the slider to one track.
 
 Hour by hour is only possible for the past: a radar pass is one instant every
 day or two, and today's AIS is a handful of positions. The page's second

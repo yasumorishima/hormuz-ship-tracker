@@ -2,7 +2,7 @@ import { asyncBufferFromUrl, parquetReadObjects }
   from 'https://cdn.jsdelivr.net/npm/hyparquet@1.31.0/+esm';
 import { compressors }
   from 'https://cdn.jsdelivr.net/npm/hyparquet-compressors@1.1.1/+esm';
-import { player, setupReplay } from './replay.js';
+import { HOUR, dateMarks, player, setupReplay } from './replay.js';
 
 const REPO = 'yasumorishima/hormuz-ais';
 const TREE = `https://huggingface.co/api/datasets/${REPO}/tree/main?recursive=true`;
@@ -221,6 +221,8 @@ const SAR_RECUR_COLOUR = '#e9a23b';
 const SAR_PASSES = 'sar/passes/v1/passes.parquet';
 const SAR_PASS_COLUMNS = ['pass', 'acq_time', 'slot', 'platform', 'orbit_state', 'scene_ids',
                           'aoi_covered_frac', 'sea_median_dn', 'n_strong'];
+// How far the clock moves per tick of the play button: a day in about 1.2 s.
+const PLAY_HOURS = 2;
 // The radar box (sar_columns AOI), a small corner of the collection area.
 const SAR_BOX = [[25.5, 55.6], [27.3, 57.4]];
 const SAR_SCENE_COLUMNS = ['scene_id', 'acq_time', 'status', 'aoi_covered_frac'];
@@ -320,6 +322,12 @@ function clearSar() {
   for (const l of [...sarShown.layers, sarShown.recur]) if (l) l.remove();
   sarShown.control.remove();
   sarShown.control = null;
+}
+
+/** A pass is one instant; the longer ago it was, the less it says. */
+function fadeSar(hours) {
+  const opacity = Math.max(0.3, 1 - 0.7 * hours / 72);
+  for (const l of [...sarShown.layers, sarShown.recur]) l?.eachLayer(c => c.setStyle({ opacity }));
 }
 
 function drawSar(rows, places) {
@@ -552,28 +560,56 @@ async function loadSar(listing) {
   const picker = document.getElementById('pass');
   const older = document.getElementById('older');
   const newer = document.getElementById('newer');
-  const bar = document.getElementById('pass-bar');
+  const bar = document.getElementById('clock');
   const barNow = document.getElementById('pass-now');
+  const period = document.getElementById('period');
   const sameTrack = document.getElementById('same-track');
-  let current = newest.pass;
-  // The passes the slider runs over.
+  // The slider is a clock, one step an hour, not a list of passes: the map
+  // shows the last pass before that hour, fading as it gets older.
+  const at = p => Date.parse(p.when);
+  const end = Math.max(Date.now(), at(newest) + HOUR);
+  let current = newest.pass;            // the pass on the map
+  let start = at(choices[0]);
+  let clock = end;
   const line = () => {
     const slot = choices.find(p => p.pass === current).slot;
     return sameTrack.checked ? choices.filter(p => p.slot === slot) : choices;
   };
+  const passAt = t => line().filter(p => at(p) <= t).pop() || line()[0];
+  const hoursOld = () => Math.max(0, (clock - at(choices.find(p => p.pass === current))) / HOUR);
+
+  /** Lay the bar over the chosen period, with dates and a mark per pass. */
+  function layBar() {
+    const days = Number(period.value);
+    const first = Math.ceil(at(line()[0]) / HOUR) * HOUR;    // nothing to show before it
+    start = days ? Math.max(first, Math.floor(end / HOUR) * HOUR - days * 24 * HOUR) : first;
+    bar.max = Math.ceil((end - start) / HOUR);
+    const at100 = t => `${100 * (t - start) / (Number(bar.max) * HOUR)}%`;
+    const scale = document.getElementById('scale');
+    scale.replaceChildren();
+    for (const p of line()) {
+      if (at(p) < start - HOUR) continue;
+      const m = document.createElement('i');
+      m.style.left = at100(Math.max(start, at(p)));
+      scale.append(m);
+    }
+    dateMarks(scale, start, end, at100);
+  }
   const place = () => {
     const own = line();
     const i = own.findIndex(p => p.pass === current);
     const p = own[i];
     const seen = Math.min(100, Math.round(p.covered * 100));
-    bar.max = own.length - 1;
-    bar.value = i;
+    const h = Math.round(hoursOld());
+    bar.value = Math.round((clock - start) / HOUR);
     older.disabled = i <= 0;
     newer.disabled = i >= own.length - 1;
-    barNow.innerHTML = `<b>${esc(label(p))}</b>`
-      + (p.strong === undefined ? '' : ` — ${esc(p.strong)} strong detections`)
-      + `, saw ${esc(seen)}% of the box (${i + 1} of ${own.length})`;
+    const now = new Date(clock).toISOString();
+    barNow.innerHTML = `<b class="clock">${esc(now.slice(0, 10))} ${esc(now.slice(11, 13))}:00 UTC</b> `
+      + `<span>last radar pass ${esc(h < 1 ? 'just now' : h < 48 ? `${h} h earlier` : `${Math.round(h / 24)} days earlier`)}`
+      + ` (${esc(label(p))}), saw ${esc(seen)}% of the box</span>`;
     bar.setAttribute('aria-valuetext', barNow.textContent);
+    fadeSar(h);
   };
   let asked = 0;
   let zoomed = false;
@@ -584,6 +620,14 @@ async function loadSar(listing) {
     if (!zoomed && map.getZoom() < map.getBoundsZoom(SAR_BOX)) map.fitBounds(SAR_BOX);
     zoomed = true;
     return show(id);
+  };
+  // To a pass by name: the clock goes to the hour just after it.
+  const jump = id => {
+    current = id;
+    clock = Math.min(end, Math.ceil(at(choices.find(p => p.pass === id)) / HOUR) * HOUR);
+    if (clock < start) { period.value = '0'; }
+    layBar();
+    return pick(id);
   };
 
   async function show(id) {
@@ -598,11 +642,12 @@ async function loadSar(listing) {
     // date, so the old ones go before the new ones are fetched.
     clearSar();
     saySar(`Radar: reading the pass of <b>${esc(label(p))}</b>…`);
-    if (passes.length > 1) drawHistory(passes, id, q => { play?.stop(); pick(q); });
+    if (passes.length > 1) drawHistory(passes, id, q => { play?.stop(); jump(q); });
     try {
       const rows = await rowsFor(p);
       if (turn !== asked) return false;       // another pass was picked meanwhile
       const { counts, recur } = drawSar(rows, places);
+      fadeSar(hoursOld());
       describePass(p, p.pass === newest.pass, passes, places, counts, recur);
       map.invalidateSize();           // the text above the map changed height
       return true;
@@ -624,34 +669,49 @@ async function loadSar(listing) {
       picker.appendChild(o);
     }
     const beside = k => line()[line().findIndex(p => p.pass === current) + k];
-    const step = k => () => { play.stop(); if (beside(k)) pick(beside(k).pass); };
+    const step = k => () => { play.stop(); if (beside(k)) jump(beside(k).pass); };
+    /** Move the clock; read a pass only when the hour belongs to another one. */
+    async function goTo(t) {
+      clock = Math.min(end, t);
+      const p = passAt(clock);
+      if (p.pass !== current) return pick(p.pass);
+      place();
+      return true;
+    }
     let rewound = false;
     play = player(document.getElementById('play'), async () => {
-      const next = beside(rewound ? 0 : 1);
+      if (clock >= end) return false;
+      const ok = await goTo(rewound ? start : clock + PLAY_HOURS * HOUR);
       rewound = false;
-      if (!next) return false;
-      const drawn = await pick(next.pass);
-      if (drawn && beside(1)) rowsFor(beside(1)).catch(() => {});   // read ahead
-      return drawn;
-    }, 1200, () => {
-      // Across tracks, circles would come and go with the satellite's view.
-      sameTrack.checked = true;
-      rewound = !beside(1);
-      if (rewound) current = line()[0].pass;
-      place();
+      if (ok && beside(1)) rowsFor(beside(1)).catch(() => {});   // read ahead
+      return ok;
+    }, 100, () => {
+      rewound = clock >= end;
+      if (rewound) clock = start;
     });
     let settle = 0;
     bar.addEventListener('input', () => {
       play.stop();
       asked += 1;                     // a read still under way is out of date
-      current = line()[Number(bar.value)].pass;
+      clock = Math.min(end, start + Number(bar.value) * HOUR);
+      const p = passAt(clock);
+      const other = p.pass !== current || !sarShown.control;
+      current = p.pass;
       place();                        // the date follows the thumb at once
       clearTimeout(settle);
-      settle = setTimeout(() => pick(current), 120);
+      if (other) { clearSar(); settle = setTimeout(() => pick(current), 120); }
     });
-    sameTrack.addEventListener('change', () => { play.stop(); place(); });
+    const reset = () => {
+      play.stop();
+      layBar();
+      clock = Math.max(clock, start);
+      goTo(clock);
+    };
+    sameTrack.addEventListener('change', reset);
+    period.addEventListener('change', reset);
+    layBar();
     window.addEventListener('resize', () => { sarStatus.style.minHeight = ''; });
-    picker.addEventListener('change', () => { play.stop(); pick(picker.value); });
+    picker.addEventListener('change', () => { play.stop(); jump(picker.value); });
     older.addEventListener('click', step(-1));
     newer.addEventListener('click', step(1));
     document.getElementById('history').hidden = false;
