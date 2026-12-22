@@ -6,10 +6,10 @@ this repository every six hours. The Pi is no longer part of it. Nothing here
 runs on hardware we own.
 
 ```
-GitHub Actions (collect.yml, every ~15 min)
-  → open the aisstream.io stream for 180 s
+GitHub Actions (collect.yml, scheduled every 15 min, started a few times a day)
+  → open the aisstream.io stream for 30 min
   → land filter (Natural Earth 10m + Shapely)
-  → keep one position per vessel for the window
+  → keep one position per vessel every 2 min
   → raw/<YYYY-MM-DD>/<HHMMSS>.parquet on the Hub dataset
 
 GitHub Actions (compact.yml, daily)
@@ -36,14 +36,30 @@ up whether or not any of these workflows ran.
 aisstream.io only pushes. There is no endpoint that answers "which vessels are
 in the Gulf right now", so a schedule cannot poll for the current fleet the way
 the other data pipelines here poll an API. What a scheduled job can do is open
-the connection for a few minutes and keep what arrives.
+the connection for a while and keep what arrives.
 
 That changes what the data is. The Pi recorded a **continuous track** — every
 vessel every two minutes, without gaps. A window records a **sample**: the
 vessels that happened to transmit while the connection was open. Class A
 transponders repeat every few seconds under way and every few minutes at
-anchor, so a three-minute window sees most of the active fleet, but the gap
-between windows is not observed at all.
+anchor, so even a three-minute window sees most of the fleet in reach of a
+receiver, but the gap between windows is not observed at all.
+
+### Thirty minutes instead of three, on trial from 2026-12-22
+
+GitHub starts this job a few times a day whatever the cron says (418 runs in 98
+days), so three-minute windows listened for about ten minutes a day. The trial
+asks one question: does the feed have more to give when listened to for longer,
+and does any of it come from the strait? Written before the first long window:
+
+- Compared, over seven days each: distinct vessels per day, positions per
+  minute of window, and vessels inside 55.8–57.5E 25.8–27.0N. Baseline:
+  2026-12-15 to 12-21, 1 to 4 vessels a day (mean 2.1), none inside the strait.
+  Row counts are not compared, because a long window
+  keeps a vessel every two minutes and a short one kept it once.
+- Thirty minutes stays if distinct vessels per day at least double and the runs
+  stay green. Otherwise it goes back to three.
+- One vessel inside the strait is reported as one vessel, not as coverage.
 
 Consequences worth stating plainly:
 
@@ -129,7 +145,7 @@ Install `requirements-collect.txt`, then:
 AISSTREAM_API_KEY=... python src/window_collect.py --seconds 180 --probe
 
 # collect and upload
-AISSTREAM_API_KEY=... HF_TOKEN=... python src/window_collect.py --seconds 180
+AISSTREAM_API_KEY=... HF_TOKEN=... python src/window_collect.py --seconds 1800
 ```
 
 The probe output reports frames, position reports, distinct MMSI seen, how many

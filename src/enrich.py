@@ -1,6 +1,6 @@
 """Fill in static vessel data that a single collection window could not see.
 
-A window is three minutes. Class A transponders send their static frame (name,
+A window is short (three minutes until 2026-12-22, thirty since). Class A transponders send their static frame (name,
 type, destination, dimensions) every few minutes, so a vessel's position often
 lands in a window that never carried its description — the fields arrive in a
 different window from the positions they describe. The long-running collector

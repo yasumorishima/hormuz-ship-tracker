@@ -52,7 +52,7 @@ two position reports. **The feed has no receivers in this water at present.**
 Measured again 2026-09-17: 9,547 vessels worldwide, none inside the strait.
 
 So the AIS splits below hold what the Raspberry Pi collected and nothing
-newer. The collector still runs every fifteen minutes, so `raw/` fills by
+newer. The collector still runs a few times a day, so `raw/` fills by
 itself if coverage returns. This is also the likeliest reason the archive
 stops on 2026-04-11.
 
@@ -65,8 +65,10 @@ in separate files.
 
 Until mid-2026 a Raspberry Pi held the AIS stream open around the clock and
 stored one position per vessel every two minutes. That machine is gone. The
-collector now runs as a scheduled job that **opens the stream for 180 seconds
-about every 15 minutes** and keeps one position per vessel per window.
+collector now runs as a scheduled job that **opens the stream for 30 minutes
+a few times a day** and keeps one position per vessel every two minutes. Until
+2026-12-22 a window was 180 seconds and kept one position per vessel, so
+**row counts before and after that date are not comparable**.
 
 So:
 
@@ -117,7 +119,7 @@ Note the asymmetry in the last two: `timestamp` carries no offset and
 ## Static fields arrive in their own frames
 
 Name, type, destination and dimensions are broadcast separately from
-positions, every few minutes. In a 180-second window a vessel's position
+positions, every few minutes. In a short window a vessel's position
 often arrives without them, so **rows in `recent` and `daily` carry more
 missing values in those columns than the archive does**. Missing looks
 different per column: `ship_name` and `destination` come back as **empty

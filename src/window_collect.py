@@ -1,11 +1,11 @@
 """Collect one window from aisstream.io and store it on the Hub.
 
 The stream only pushes, so there is no way to ask it for "the current fleet".
-What a scheduled job can do is open the connection for a few minutes and keep
-one position per vessel — a sample of the fleet rather than a continuous track.
+What a scheduled job can do is open the connection for a while and keep one
+position per vessel every two minutes — a sample, with nothing between windows.
 
   python src/window_collect.py --seconds 180 --probe    # measure, upload nothing
-  python src/window_collect.py --seconds 180            # measure and upload
+  python src/window_collect.py --seconds 1800           # measure and upload
 """
 
 import argparse
@@ -19,7 +19,8 @@ from datetime import datetime, timezone
 
 import websockets
 
-from ais_parse import HOME_BBOX, STREAM_URL, StreamParser, subscribe_message
+from ais_parse import (HOME_BBOX, POSITION_INTERVAL_SEC, STREAM_URL, StreamParser,
+                       subscribe_message)
 
 logging.basicConfig(
     level=logging.INFO,
@@ -51,8 +52,9 @@ HANDSHAKE_TIMEOUT_SEC = 45.0
 
 async def collect_window(api_key: str, seconds: float) -> tuple[list[tuple], dict]:
     """Hold the connection for `seconds`, then return the rows and the counters."""
-    # One row per vessel per window: the throttle is the window itself.
-    parser = StreamParser(position_interval_sec=seconds)
+    # A vessel is kept every two minutes, as in the archive; a window shorter
+    # than that yields one row per vessel.
+    parser = StreamParser(position_interval_sec=min(seconds, POSITION_INTERVAL_SEC))
     rows: list[tuple] = []
     deadline = time.monotonic() + seconds
     reconnects = 0
@@ -103,6 +105,8 @@ async def collect_window(api_key: str, seconds: float) -> tuple[list[tuple], dic
     summary = parser.summary()
     summary["where"] = coverage(parser.coords)
     summary["rows"] = len(rows)
+    # COLUMNS starts with mmsi; a 30-minute window holds a vessel many times.
+    summary["vessels_kept"] = len({row[0] for row in rows})
     summary["reconnects"] = reconnects
     summary["connect_errors"] = connect_errors
     summary["frame_errors"] = frame_errors

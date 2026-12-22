@@ -21,7 +21,7 @@ HF dataset `yasumorishima/hormuz-ais` に積んで、GitHub Pages の地図（`d
 - **秘密情報は使わない**。`HF_TOKEN` と aisstream のキーは Actions の secrets にだけある。SAR 側は匿名で取れるので、
   smoke も検証も秘密なしで回す（**本番キーをバグ探しに使わない**）。
 - 依存：`pip install -r requirements-test.txt`（SAR の依存も含む・`websockets==15.0.1` と `shapely==2.0.7` は固定のまま緩めない）。
-  検査は `tests.yml` と同じ `unittest.defaultTestLoader.discover("tests")`（12-22 時点で 195 件・skip 1 件でも赤扱い）＋ `python scripts/sar_smoke.py`（実シーン 1 枚）。
+  検査は `tests.yml` と同じ `unittest.defaultTestLoader.discover("tests")`（12-22 時点で 197 件・skip 1 件でも赤扱い）＋ `python scripts/sar_smoke.py`（実シーン 1 枚）。
   **検出器を触る PR は `python scripts/sar_diff.py --stored --scenes 4`（差 0 件が条件）と、変更の A/B 差分（予想を先に書く）を付ける**（`docs/sar_diff.md`）。
   `scripts/generate_sar_water_mask.py` はピーク約 4.4GB（コンテナなら回せる。RPi5 では回せなかった）。
 
@@ -29,7 +29,7 @@ HF dataset `yasumorishima/hormuz-ais` に積んで、GitHub Pages の地図（`d
 
 | 面 | 実体 |
 |---|---|
-| AIS 収集 | `collect.yml`（15 分ごとの設定・実配信は best-effort）が aisstream に **180 秒だけ**接続 → 陸地フィルタ → HF `raw/<日>/<HHMMSS>.parquet` |
+| AIS 収集 | `collect.yml`（15 分ごとの設定・実配信は best-effort）が aisstream に **30 分だけ**接続（12-22 までは 180 秒・1 隻 2 分ごとに 1 点・試行中）→ 陸地フィルタ → HF `raw/<日>/<HHMMSS>.parquet` |
 | 統合 | `compact.yml`（日次）が終わった日を `daily/<日>.parquet` へ＋データセットカードを HF へ（`push_card.py`） |
 | 公開 | `publish.yml`（3 時間ごと）が HF → 使い捨て SQLite（`positions` のみ）→ 描画 → `docs/` を commit。5 workflow（見張り含む）の enable を打ち直す（60 日停止対策） |
 | SAR | `sar-collect.yml`（日次 04:41 UTC）＝`src/sar_scene.py`（STAC＋SAS＋GCP 付き COG）→ `src/sar_detect.py`（ブロック中央値＋MAD の背景 → `bg + 10·sd` → 連結成分 → 形状）→ `src/sar_store.py`（HF `sar/det/v1/` と `sar/scenes/v1/` を 1 コミット） |
@@ -130,7 +130,8 @@ HF dataset `yasumorishima/hormuz-ais` に積んで、GitHub Pages の地図（`d
    **季節でもない**：2025 年の同じ軌道・同じ時期は +3%/30 日（6 セルは +6%・区間 +2〜+11）。12 月の水準は 239 対 前年 347。
    S1C だけでも同じ。限界＝前年は 1 年分だけ・固定構造物 11 か所の対照は弱い・減ったのは「反射」で船とも理由とも言えない。
    Leaflet の `collapsed: true` はタップで開いた瞬間に閉じる＝狭い画面では一覧を地図の外の `<details>` に移している。
-5. AIS 側は触らない（コスト 0 の待機）。海峡の枠に日々まとまって入るようになったら SAR の precision を AIS で測り直す。今の 30 日 47 行では足りない。
+5. AIS は **30 分窓を試行中（12-22〜・1 週間）**：判定の規則は PIPELINE.md「Thirty minutes instead of three」（1 日の隻数が 2 倍以上なら残す・行数は前後で比べない）。
+   実発火は 1 日 3 回前後・最短間隔 110 分（418 回）。**ラズパイには頼らない**（止まることがある・ユーザー方針 12-22）。海峡の枠に日々まとまって入るようになったら SAR の precision を AIS で測り直す。今の 30 日 47 行では足りない。
 6. 既知の弱点（未発生）：読めないシーンが 1 枚あると、撮影から 5 日までと窓（21 日）を出る前の 2 日だけ sar-collect が赤（間は毎回再試行し警告だけ・12-22）。見張りは API の一時的な空返事でも赤になる（10-22 に 1 回・単発なら放置）。
    `sar_survey` の STAC ids 検索は 20 件ずつ（83 件一度で 504・11-07）。
 
