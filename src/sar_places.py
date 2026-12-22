@@ -17,6 +17,12 @@ places.
 
 One file, `sar/places/v1/places.parquet`, rebuilt whole each time, so the map
 reads one small table instead of every pass ever made.
+
+A second one, `sar/passes/v1/passes.parquet`, goes up in the same commit: one
+row per pass with its count of the same strong detections, for the map's
+history. Counts are comparable within a `slot` only. The satellite comes back
+to the same track, so passes of one slot see the same water to within 1%;
+different slots see 30% to 96% of the box.
 """
 
 import argparse
@@ -41,6 +47,9 @@ MIN_SLOTS = 2
 PLACES_PATH = f"sar/places/{DETECTOR_VERSION}/places.parquet"
 COLUMNS = ["longitude", "latitude", "n_passes", "n_slots", "slots",
            "n_detections", "snr_median", "first_seen", "last_seen", "recurring"]
+PASSES_PATH = f"sar/passes/{DETECTOR_VERSION}/passes.parquet"
+PASS_COLUMNS = ["pass", "acq_time", "slot", "platform", "orbit_state", "scene_ids",
+                "aoi_covered_frac", "scored_water_km2", "sea_median_dn", "n_strong"]
 
 # Same ground scale as sar_survey, so 100 m means the same thing in both.
 MID_LAT = 26.4
@@ -115,6 +124,31 @@ def build(det, scenes, lon=None, lat=None):
     return out[COLUMNS].reset_index(drop=True)
 
 
+def build_passes(det, scenes):
+    """One row per pass that saw the box, oldest first. A pass in which nothing
+    strong was found is a row with 0, not a missing row."""
+    import pandas as pd
+    ok = scenes[scenes.status == "ok"].sort_values("acq_time").copy()
+    if ok.empty:
+        return pd.DataFrame(columns=PASS_COLUMNS)
+    ok["pass"] = ok.scene_id.map(pass_of)
+    g = ok.groupby("pass")
+    out = pd.DataFrame({
+        "acq_time": g.acq_time.first().astype(str),
+        "platform": g.platform.first(),
+        "orbit_state": g.orbit_state.first(),
+        "scene_ids": g.scene_id.agg(",".join),
+        # Slices of one datatake barely overlap, so the sum is close to the union.
+        "aoi_covered_frac": g.aoi_covered_frac.sum().clip(upper=1.0).astype("float32"),
+        "scored_water_km2": g.scored_water_km2.sum().astype("float32"),
+        "sea_median_dn": g.sea_median_dn.median().astype("float32"),
+    })
+    out["slot"] = out.acq_time.map(slot_of)
+    counts = strong(det, scenes).groupby("pass").size()
+    out["n_strong"] = counts.reindex(out.index).fillna(0).astype("int32")
+    return out.reset_index().sort_values("acq_time")[PASS_COLUMNS].reset_index(drop=True)
+
+
 def chance(det, scenes, km: float = 0.5, seed: int = 20261123):
     """The same rule with every detection moved `km` in a random direction."""
     def moved(d):
@@ -142,31 +176,30 @@ def read_hub(dest: Path):
     return det, scenes
 
 
-def upload(places, token=None) -> None:
+def upload(places, passes, token=None) -> None:
     from huggingface_hub import CommitOperationAdd, HfApi
 
     import sar_store
-    fd, local = tempfile.mkstemp(suffix=".parquet")
-    os.close(fd)
-    try:
-        places.to_parquet(local, index=False, compression="zstd")
+    with tempfile.TemporaryDirectory() as tmp:
+        operations = []
+        for path, table in ((PLACES_PATH, places), (PASSES_PATH, passes)):
+            local = Path(tmp) / Path(path).name
+            table.to_parquet(local, index=False, compression="zstd")
+            operations.append(CommitOperationAdd(path_in_repo=path, path_or_fileobj=str(local)))
         HfApi(token=token).create_commit(
-            repo_id=sar_store.REPO_ID, repo_type="dataset",
-            operations=[CommitOperationAdd(path_in_repo=PLACES_PATH, path_or_fileobj=local)],
+            repo_id=sar_store.REPO_ID, repo_type="dataset", operations=operations,
             commit_message=(f"sar places {DETECTOR_VERSION}: {int(places.recurring.sum())} "
-                            f"recurring of {len(places)} places"))
-    finally:
-        os.remove(local)
+                            f"recurring of {len(places)} places, {len(passes)} passes"))
 
 
 def refresh(token=None, dry_run=False, data_dir=None) -> dict:
     with tempfile.TemporaryDirectory() as tmp:
         det, scenes = read_hub(Path(data_dir or tmp))
-        places = build(det, scenes)
+        places, passes = build(det, scenes), build_passes(det, scenes)
         if not dry_run:
-            upload(places, token=token)
+            upload(places, passes, token=token)
     summary = {"places": len(places), "recurring": int(places.recurring.sum()),
-               "passes": int(scenes[scenes.status == "ok"].scene_id.map(pass_of).nunique())}
+               "passes": len(passes)}
     logger.info("places: %s", summary)
     return summary
 

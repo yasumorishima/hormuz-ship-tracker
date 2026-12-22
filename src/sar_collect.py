@@ -111,7 +111,11 @@ def main(argv=None) -> int:
     # shows what the scheduled run would do rather than the oldest scenes in
     # the window. Only --redo ignores it; to redo everything in the window,
     # pass a --max-scenes larger than the window holds (about 30 in three weeks).
-    already = set() if args.redo else sar_store.processed(sar_store.list_files())
+    files = sar_store.list_files()
+    already = set() if args.redo else sar_store.processed(files)
+    # Built here from what is already on the Hub, so a table the map has just
+    # started to read does not wait for the next satellite pass to exist.
+    tables_missing = not {sar_places.PLACES_PATH, sar_places.PASSES_PATH} <= set(files)
     todo = select(scenes, already, args.max_scenes)
     pending = len([s for s in scenes if s["scene_id"] not in already])
     logger.info("%d scenes in the window, %d already done, %d to do, %d left for later",
@@ -120,13 +124,13 @@ def main(argv=None) -> int:
     summary = {"window_hours": args.hours, "scenes_found": len(scenes),
                "scenes_processed": 0, "dry_run": args.dry_run,
                "rows": [], "failed": []}
-    if not todo:
+    if not todo and (args.dry_run or not tables_missing):
         # Not an error: the satellites pass every couple of days, so most runs
         # legitimately have nothing to do.
         print(json.dumps(summary, indent=2))
         return 0
 
-    land = sar_scene.load_land_mask()
+    land = sar_scene.load_land_mask() if todo else None
     for scene in todo:
         logger.info("processing %s (%s)", scene["scene_id"], scene["acq_time"])
         try:
@@ -153,10 +157,11 @@ def main(argv=None) -> int:
             "runtime_s", "status")})
         summary["scenes_processed"] += 1
 
-    # The map's "recurs here" flag is built from every detection on the Hub,
-    # so it is rebuilt whenever a scene was written. Its failure is a failed
-    # run: a stale table would quietly flag yesterday's places.
-    if summary["scenes_processed"] and not args.dry_run:
+    # The map's "recurs here" flag and its history of passes are built from
+    # every detection on the Hub, so they are rebuilt whenever a scene was
+    # written. A failure here is a failed run: a stale table would quietly
+    # flag yesterday's places.
+    if (summary["scenes_processed"] or tables_missing) and not args.dry_run:
         try:
             summary["places"] = sar_places.refresh()
         except Exception as exc:                      # noqa: BLE001

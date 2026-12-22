@@ -48,7 +48,8 @@ free and needs no account: **119 scenes from 2026-09-09 to 11-30** so far
 (when last checked against the catalogue, 2026-11-07, it held every scene). A 200 km box is
 cut out of each 702 MB file by byte range, and vessel-sized bright objects are
 picked out against a local background. The [live map](https://yasumorishima.github.io/hormuz-ship-tracker/)
-draws the latest pass.
+draws the latest pass, and can step back through every earlier one, with a
+chart per satellite track of how the count has moved.
 
 What a circle on that map is not: **a ship count, or a track**. It is one
 instant, and a bright object the size of a vessel. Within 1 km of the shore
@@ -120,7 +121,7 @@ Sentinel-1 radar (daily, GitHub Actions, no credentials)
   → Planetary Computer STAC + byte-range read of the GRD COG
   → Water mask (ESA WorldCover 10m) → local background + 10σ → blobs → shape
   → Detections, scenes and recurring places on the Hugging Face dataset
-  → Live map reads the latest pass in the browser (GitHub Pages)
+  → Live map reads the latest pass, or any past one, in the browser (GitHub Pages)
 
 A watcher opens an issue when a scheduled workflow fails twice in a row, or when
 no scheduled run of it has started for 48 hours.

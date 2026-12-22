@@ -68,6 +68,21 @@ class PlacesRefreshTest(unittest.TestCase):
     def test_a_failed_rebuild_turns_the_run_red(self):
         self.assertEqual(self.run_main(mock.Mock(side_effect=OSError("hub down"))), 1)
 
+    def run_idle(self, files, argv=()):
+        refresh = mock.Mock(return_value={})
+        with mock.patch.object(sar_collect.sar_scene, "search", return_value=[]), \
+                mock.patch.object(sar_collect.sar_store, "list_files", return_value=files), \
+                mock.patch.object(sar_collect.sar_places, "refresh", refresh), \
+                mock.patch("builtins.print"):
+            self.assertEqual(sar_collect.main(list(argv)), 0)
+        return refresh.call_count
+
+    def test_a_missing_table_is_built_without_waiting_for_a_scene(self):
+        both = [sar_collect.sar_places.PLACES_PATH, sar_collect.sar_places.PASSES_PATH]
+        self.assertEqual(self.run_idle(both), 0)
+        self.assertEqual(self.run_idle(both[:1]), 1)
+        self.assertEqual(self.run_idle([], ["--dry-run"]), 0)
+
     def test_a_dry_run_writes_no_table(self):
         refresh = mock.Mock()
         self.assertEqual(self.run_main(refresh, ["--dry-run"]), 0)

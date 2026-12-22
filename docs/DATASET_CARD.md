@@ -193,6 +193,20 @@ Sentinel-2, such places are mostly platforms and sometimes anchorages, so
 and the optical check are in the repository: `docs/sar_recur_flag.md` and
 `docs/sar_recur_s2.md`.
 
+A fourth goes up in the same commit, for looking back over time:
+
+```
+sar/passes/v1/passes.parquet       one row per satellite pass that saw the
+                                   box, with `n_strong`, its count of the same
+                                   strong detections
+```
+
+Compare `n_strong` within one `slot` only: passes of a slot follow one track
+and see the same water to within 1%, while the four slots see 30% to 96% of
+the box. It is not a ship count, and a low value can be weather: on all four
+tracks the count tended to be lower when `sea_median_dn` was higher (rank
+correlation −0.28 to −0.72 over 67 passes, 09-09 to 12-21).
+
 These are **not** in the `configs` above, so the dataset viewer and a plain
 `load_dataset` will not show them; read them by path with `hf_hub_download`
 or a glob. Keeping them out of the AIS configs is deliberate — they are a

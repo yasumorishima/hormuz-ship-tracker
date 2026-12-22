@@ -206,11 +206,22 @@ const SAR_SCENES = 'sar/scenes/v1/';
 const SAR_PLACES = 'sar/places/v1/places.parquet';
 const SAR_RECUR_M = 100;
 const SAR_RECUR_COLOUR = '#e9a23b';
+// One row per pass (src/sar_places.py build_passes), for looking back. Counts
+// are compared within a `slot` only: passes of one slot follow the same track
+// and see the same water to within 1%, while the four slots see 30% to 96% of
+// the box.
+const SAR_PASSES = 'sar/passes/v1/passes.parquet';
+const SAR_PASS_COLUMNS = ['pass', 'acq_time', 'slot', 'platform', 'orbit_state', 'scene_ids',
+                          'aoi_covered_frac', 'sea_median_dn', 'n_strong'];
+// The radar box (sar_columns AOI), a small corner of the collection area.
+const SAR_BOX = [[25.5, 55.6], [27.3, 57.4]];
 const SAR_SCENE_COLUMNS = ['scene_id', 'acq_time', 'status', 'aoi_covered_frac'];
 const SAR_COLUMNS = ['acq_time', 'platform', 'orbit_state', 'latitude', 'longitude',
                      'dist_to_land_km', 'length_m', 'snr', 'vessel_sized'];
 const sarStatus = document.getElementById('sar-status');
 const saySar = html => { sarStatus.innerHTML = html; };
+
+const passOf = id => id.slice(0, 3) + id.slice(17, 25);
 
 /** Passes on the Hub, newest first: every slice of one platform's datatake
  * on one date, as scene ids.
@@ -224,7 +235,6 @@ function passesNewestFirst(entries) {
   const ids = entries
     .filter(e => e.type === 'file' && e.path.startsWith(SAR_SCENES) && e.path.endsWith('.parquet'))
     .map(e => e.path.slice(SAR_SCENES.length, -'.parquet'.length));
-  const passOf = id => id.slice(0, 3) + id.slice(17, 25);
   const start = id => id.slice(17, 32);
   const byPass = new Map();
   for (const id of ids) {
@@ -253,7 +263,15 @@ async function newestSeenPass(entries, tries = 6) {
       scenes.push(...await readRows(`${SAR_SCENES}${id}.parquet`, SAR_SCENE_COLUMNS));
     }
     const ok = scenes.filter(r => r.status === 'ok');
-    if (ok.length) return ok;
+    if (ok.length) {
+      return {
+        pass: passOf(ok[0].scene_id),
+        when: ok.map(r => String(r.acq_time)).sort()[0],
+        ids: ok.map(r => r.scene_id),
+        // Slices of one datatake barely overlap, so the sum is close to the union.
+        covered: ok.reduce((a, r) => a + Number(r.aoi_covered_frac), 0),
+      };
+    }
   }
   return null;
 }
@@ -283,7 +301,21 @@ function nearestPlace(places, lat, lon) {
   return best;
 }
 
+// What is on the map now, and which layers the reader has switched on; both
+// outlive a change of pass.
+const sarShown = { control: null, layers: [], on: SAR_BANDS.map(b => b.on), recurOn: true };
+
+function clearSar() {
+  if (!sarShown.control) return;
+  sarShown.on = sarShown.layers.map(l => map.hasLayer(l));
+  if (sarShown.recur) sarShown.recurOn = map.hasLayer(sarShown.recur);
+  for (const l of [...sarShown.layers, sarShown.recur]) if (l) l.remove();
+  sarShown.control.remove();
+  sarShown.control = null;
+}
+
 function drawSar(rows, places) {
+  clearSar();
   const layers = SAR_BANDS.map(() => L.layerGroup());
   const counts = SAR_BANDS.map(() => 0);
   const recurLayer = L.layerGroup();
@@ -321,14 +353,23 @@ function drawSar(rows, places) {
   const overlays = {};
   SAR_BANDS.forEach((b, i) => {
     overlays[`<span style="color:${b.colour}">&#9675;</span> ${b.name} (${counts[i]})`] = layers[i];
-    if (b.on) layers[i].addTo(map);
+    if (sarShown.on[i]) layers[i].addTo(map);
     if (i === 0 && places) {
       overlays[`<span style="color:${SAR_RECUR_COLOUR}">&#9675;</span> Radar, strong, recurs `
         + `in the same place: structure or anchorage (${recur})`] = recurLayer;
-      recurLayer.addTo(map);
+      if (sarShown.recurOn) recurLayer.addTo(map);
     }
   });
-  L.control.layers(null, overlays, { collapsed: false, position: 'topright' }).addTo(map);
+  sarShown.layers = layers;
+  sarShown.recur = places ? recurLayer : null;
+  sarShown.control = L.control.layers(null, overlays,
+    { collapsed: false, position: 'topright' }).addTo(map);
+  // On a phone the list would cover the strait, and Leaflet's own collapsed
+  // form closes again on the tap that opens it, so it goes above the map.
+  const narrow = map.getSize().x < 640;
+  const box = document.getElementById('layers');
+  box.hidden = !narrow;
+  if (narrow) box.append(sarShown.control.getContainer());
   return { counts, recur };
 }
 
@@ -348,28 +389,215 @@ async function readPlaces(listing) {
   }
 }
 
-async function loadSar(listing) {
-  const scenes = await newestSeenPass(listing);
-  if (!scenes) { saySar('Radar: no processed Sentinel-1 pass over the strait on the Hub yet.'); return; }
-  const rows = [];
-  for (const sc of scenes) rows.push(...await readRows(`${SAR_DET}${sc.scene_id}.parquet`, SAR_COLUMNS));
-  const places = await readPlaces(listing);
-  const { counts, recur } = drawSar(rows, places);
-  const when = scenes.map(sc => String(sc.acq_time)).sort()[0];
-  const age = ago(when);
-  // Slices of one datatake barely overlap, so the sum is close to the union.
-  const seen = Math.min(100, Math.round(
-    scenes.reduce((a, sc) => a + Number(sc.aoi_covered_frac), 0) * 100));
+const median = xs => {
+  const v = [...xs].sort((a, b) => a - b);
+  const m = v.length >> 1;
+  return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
+};
+
+/** Every pass on record, oldest first, or [] when the table is missing or
+ * unreadable — the page then shows the newest pass only, as it used to. */
+async function readPasses(listing) {
+  if (!listing.some(e => e.type === 'file' && e.path === SAR_PASSES)) return [];
+  try {
+    return (await readRows(SAR_PASSES, SAR_PASS_COLUMNS)).map(p => ({
+      pass: String(p.pass), when: String(p.acq_time), slot: String(p.slot),
+      orbit: String(p.orbit_state), ids: String(p.scene_ids).split(','),
+      covered: Number(p.aoi_covered_frac), sea: Number(p.sea_median_dn),
+      strong: Number(p.n_strong) }));
+  } catch (e) {
+    console.error(e);
+    return [];
+  }
+}
+
+const day = p => p.when.slice(0, 10);
+const label = p => `${day(p)} ${p.when.slice(11, 16)} UTC`;
+
+const rowsOfPass = new Map();
+async function rowsFor(p) {
+  if (!rowsOfPass.has(p.pass)) {
+    const parts = await Promise.all(p.ids.map(id => readRows(`${SAR_DET}${id}.parquet`, SAR_COLUMNS)));
+    rowsOfPass.set(p.pass, parts.flat());
+  }
+  return rowsOfPass.get(p.pass);
+}
+
+function describePass(p, isLatest, passes, places, counts, recur) {
+  const age = ago(p.when);
+  const seen = Math.min(100, Math.round(p.covered * 100));
   const recurNote = places
     ? ` Another <b>${recur}</b> strong ${recur === 1 ? 'one sits' : 'ones sit'} where strong `
       + 'detections recur pass after pass (orange): a structure or an anchorage.'
     : ' (The flag for spots that recur pass after pass is not available.)';
+  // Compared with its own slot only, and with the spread beside the median, so
+  // that an ordinary pass does not read as news.
+  const same = passes.filter(q => q.slot === p.slot);
+  const strong = counts[0] + recur;
+  const context = same.length >= 5
+    ? ` Together <b>${strong}</b>; the ${same.length} passes on this track had a median of `
+      + `${median(same.map(q => q.strong))} (${Math.min(...same.map(q => q.strong))}–`
+      + `${Math.max(...same.map(q => q.strong))}).`
+    : '';
   saySar(`Radar: <b>${counts[0]}</b> strong vessel-sized detections ${SAR_MIN_SHORE_KM} km or more `
-    + `from shore in the Sentinel-1 pass of <b>${esc(when)}</b>`
+    + `from shore in the ${isLatest ? 'latest ' : '<b>past</b> '}Sentinel-1 pass, `
+    + `<b>${esc(label(p))}</b>`
     + (age ? ` (${esc(age)})` : '')
     + `, which saw about <b>${esc(seen)}%</b> of the radar box — the rest is unobserved, not empty.`
+    + recurNote + context
     + ` One instant, not a track. ${counts[1]} weak ones and ${counts[2] + counts[3]} `
-    + 'nearer the shore are off by default.' + recurNote);
+    + 'nearer the shore are off by default.');
+}
+
+// ------------------------------------------------------------ the history --
+
+const SVG = 'http://www.w3.org/2000/svg';
+function svg(tag, attrs, parent) {
+  const el = document.createElementNS(SVG, tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  if (parent) parent.appendChild(el);
+  return el;
+}
+
+/** One small chart per slot, sharing the time axis. Each has its own count
+ * axis from zero, because the slots see different amounts of water and their
+ * counts are not comparable with one another. */
+function drawHistory(passes, selected, pick) {
+  const host = document.getElementById('history-charts');
+  const tip = document.getElementById('history-tip');
+  const hadFocus = host.contains(document.activeElement);
+  host.replaceChildren();
+  tip.textContent = '';
+  const times = passes.map(p => Date.parse(p.when));
+  const [t0, t1] = [Math.min(...times), Math.max(...times)];
+  const slots = [...new Set(passes.map(p => p.slot))].sort();
+  const W = 340; const H = 104; const left = 34; const right = 12; const top = 10; const bottom = 20;
+  for (const slot of slots) {
+    const own = passes.filter(p => p.slot === slot);
+    const mid = median(own.map(p => p.strong));
+    const peak = Math.max(1, ...own.map(p => p.strong));
+    const x = p => left + (W - left - right) * (t1 === t0 ? 0.5
+      : (Date.parse(p.when) - t0) / (t1 - t0));
+    const y = n => H - bottom - (H - top - bottom) * n / peak;
+
+    const fig = document.createElement('figure');
+    const cap = document.createElement('figcaption');
+    const seen = Math.round(100 * median(own.map(p => p.covered)));
+    cap.textContent = `About ${own[own.length - 1].when.slice(11, 16)} UTC, ${own[0].orbit}: `
+      + `sees ${seen}% of the box, ${own.length} passes`;
+    const g = svg('svg', { viewBox: `0 0 ${W} ${H}`, role: 'group',
+      'aria-label': `Strong detections per pass, ${cap.textContent}` });
+    for (const n of [0, peak]) {
+      svg('line', { x1: left, x2: W - right, y1: y(n), y2: y(n), class: 'grid' }, g);
+      svg('text', { x: left - 6, y: y(n) + 4, 'text-anchor': 'end' }, g).textContent = n;
+    }
+    svg('line', { x1: left, x2: W - right, y1: y(mid), y2: y(mid), class: 'mid' }, g);
+    if (peak - mid > peak * 0.18) {
+      svg('text', { x: left - 6, y: y(mid) + 4, 'text-anchor': 'end' }, g).textContent = Math.round(mid);
+    }
+    // Month starts, the same in every chart.
+    const m = new Date(t0);
+    for (let d = Date.UTC(m.getUTCFullYear(), m.getUTCMonth() + 1, 1); d <= t1;) {
+      const when = new Date(d);
+      const px = x({ when: when.toISOString() });
+      svg('line', { x1: px, x2: px, y1: top, y2: H - bottom, class: 'grid' }, g);
+      svg('text', { x: px, y: H - 5, 'text-anchor': 'middle' }, g).textContent =
+        when.toLocaleString('en', { month: 'short', timeZone: 'UTC' });
+      d = Date.UTC(when.getUTCFullYear(), when.getUTCMonth() + 1, 1);
+    }
+    svg('polyline', { points: own.map(p => `${x(p)},${y(p.strong)}`).join(' '), class: 'run' }, g);
+    for (const p of own) {
+      const on = p.pass === selected;
+      const text = `${label(p)}: ${p.strong} strong detections (median on this track ${mid}); `
+        + `sea brightness ${Math.round(p.sea)}, usually ${Math.round(median(own.map(q => q.sea)))}`;
+      const dot = svg('g', { class: on ? 'dot on' : 'dot', tabindex: 0, role: 'button',
+        'aria-label': `${text}. Show on the map`, 'aria-pressed': on }, g);
+      svg('circle', { cx: x(p), cy: y(p.strong), r: 9, class: 'hit' }, dot);
+      svg('circle', { cx: x(p), cy: y(p.strong), r: on ? 5.5 : 4 }, dot);
+      const show = () => { tip.textContent = text; };
+      dot.addEventListener('mouseenter', show);
+      dot.addEventListener('focus', show);
+      dot.addEventListener('click', () => pick(p.pass));
+      dot.addEventListener('keydown', e => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(p.pass); }
+      });
+    }
+    fig.append(cap, g);
+    host.appendChild(fig);
+  }
+  // The dots are redrawn on every pick; keep a keyboard reader's place.
+  if (hadFocus) host.querySelector('.dot.on')?.focus();
+}
+
+async function loadSar(listing) {
+  const newest = await newestSeenPass(listing);
+  if (!newest) { saySar('Radar: no processed Sentinel-1 pass over the strait on the Hub yet.'); return; }
+  const [places, passes] = await Promise.all([readPlaces(listing), readPasses(listing)]);
+  // The scene files are the ledger; the table is built after them, so the
+  // newest pass can be a run ahead of it.
+  const choices = passes.some(p => p.pass === newest.pass) ? passes : [...passes, newest];
+  choices.sort((a, b) => (a.when < b.when ? -1 : 1));
+
+  const picker = document.getElementById('pass');
+  const older = document.getElementById('older');
+  const newer = document.getElementById('newer');
+  let asked = 0;
+  let zoomed = false;
+  // Passes cannot be told apart at the scale of the whole Gulf, so the first
+  // one the reader picks brings the radar box up close. Once: after that the
+  // view is theirs.
+  const pick = id => {
+    if (!zoomed && map.getZoom() < map.getBoundsZoom(SAR_BOX)) map.fitBounds(SAR_BOX);
+    zoomed = true;
+    show(id);
+  };
+
+  async function show(id) {
+    const turn = ++asked;
+    const i = choices.findIndex(p => p.pass === id);
+    const p = choices[i];
+    picker.value = id;
+    older.disabled = i <= 0;
+    newer.disabled = i >= choices.length - 1;
+    // A read that fails must not leave another pass's circles under this
+    // date, so the old ones go before the new ones are fetched.
+    clearSar();
+    saySar(`Radar: reading the pass of <b>${esc(label(p))}</b>…`);
+    if (passes.length > 1) drawHistory(passes, id, pick);
+    try {
+      const rows = await rowsFor(p);
+      if (turn !== asked) return;       // another pass was picked meanwhile
+      const { counts, recur } = drawSar(rows, places);
+      describePass(p, p.pass === newest.pass, passes, places, counts, recur);
+      map.invalidateSize();           // the text above the map changed height
+    } catch (e) {
+      if (turn !== asked) return;
+      saySar(`Radar: the pass of ${esc(label(p))} did not load: ${esc(e.message)}.`);
+      console.error(e);
+    }
+  }
+
+  if (choices.length > 1) {
+    for (const p of [...choices].reverse()) {
+      const o = document.createElement('option');
+      o.value = p.pass;
+      o.textContent = label(p) + (p.strong === undefined ? '' : ` — ${p.strong} strong`)
+        + `, saw ${Math.min(100, Math.round(p.covered * 100))}%`;
+      picker.appendChild(o);
+    }
+    const step = k => () => {
+      const j = choices.findIndex(p => p.pass === picker.value) + k;
+      if (choices[j]) pick(choices[j].pass);
+    };
+    picker.addEventListener('change', () => pick(picker.value));
+    older.addEventListener('click', step(-1));
+    newer.addEventListener('click', step(1));
+    document.getElementById('history').hidden = false;
+    document.getElementById('history-more').hidden = passes.length < 2;
+    document.getElementById('history-more').addEventListener('toggle', () => map.invalidateSize());
+  }
+  document.getElementById('layers').addEventListener('toggle', () => map.invalidateSize());
+  await show(newest.pass);
 }
 
 async function main() {
