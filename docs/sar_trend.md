@@ -87,3 +87,37 @@ six cells above.
 - **Undecided** otherwise.
 
 The levels of the two years are reported side by side, with no rule attached.
+
+## Result for 2025 (2026-12-22)
+
+`python scripts/sar_trend_year.py`: 34 scenes, 17 passes from 2025-09-11 to
+12-16, none unreadable, the same water to within 1%; numbers in
+`docs/sar_trend_year.json`. Counts per pass are means of the first and last six
+passes.
+
+| | 2025 first, last | slope per 30 days | 2026 first, last | slope per 30 days |
+|---|---:|---:|---:|---:|
+| whole box | 317, 347 | +3% (+1 to +6) | 314, 239 | −11% (−15 to −7) |
+| six cells | 153, 175 | **+6% (+2 to +11)** | 174, 112 | **−17% (−21 to −13)** |
+| other cells | 164, 172 | +1% (−3 to +5) | 140, 127 | −4% (−11 to +3) |
+| 55.9E 26.1N | 11, 11 | −1% (−14 to +13) | 23, 6 | −40% (−51 to −25) |
+| 56.8E 25.5N | 31, 40 | +10% (−1 to +22) | 24, 11 | −32% (−42 to −22) |
+| 56.2E 25.5N | 2, 2 | +1% (−16 to +22) | 16, 7 | −33% (−43 to −20) |
+| 56.2E 27.0N | 84, 105 | +11% (+6 to +16) | 69, 59 | −6% (−11 to −1) |
+| 56.5E 25.5N | 8, 9 | +11% (−6 to +32) | 26, 20 | −10% (−21 to +2) |
+| 55.6E 25.8N | 16, 9 | −28% (−41 to −13) | 15, 9 | −20% (−34 to −2) |
+
+By the rule this is **not the season**: the 2025 interval over the six cells
+lies wholly above −17%. The one exception is 55.6E 25.8N, which fell in both
+years. The passes alternate Sentinel-1C with 1A in 2025 and 1D in 2026; on
+Sentinel-1C alone the slopes are +3% and −13%, so the satellites do not explain
+it.
+
+The two years started level (317 and 314) and ended a third apart (347 and
+239). The cells do not all tell one story. At 56.2E 25.5N there was almost
+nothing in 2025, so the 2026 autumn was the unusual part and the fall is a
+return towards it; at 56.8E 25.5N and 56.2E 27.0N the end of 2026 is well below
+the year before.
+
+What this does not say: one earlier year is not a record of what is normal; the
+objects are not identified as ships; and nothing here points to a cause.
