@@ -291,6 +291,16 @@ Within a slot the scored water stays within 1%. Sea brightness
 so a rough day hides targets: a fall in the count is not by itself fewer ships.
 The page says so next to the charts.
 
+A slider runs over the passes by date. Play keeps to one track, because across
+tracks circles come and go with what the satellite looked at.
+
+Hour by hour is only possible for the past: a radar pass is one instant every
+day or two, and today's AIS is a handful of positions. The page's second
+slider plays the 2026-03/04 archive from `docs/replay.json`
+(`scripts/build_replay.py`, run by hand; the archive no longer grows): the last
+position per vessel per hour, without speeds of 40 kn and more and without the
+false fix at 25.5516 N 55.3814 E. It is never drawn together with today's data.
+
 The fall in the 14:1x slot was followed up the same day (`docs/sar_trend.md`):
 neither the sea nor the season explains it, and it sits in a few places.
 

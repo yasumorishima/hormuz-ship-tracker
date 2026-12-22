@@ -2,6 +2,7 @@ import { asyncBufferFromUrl, parquetReadObjects }
   from 'https://cdn.jsdelivr.net/npm/hyparquet@1.31.0/+esm';
 import { compressors }
   from 'https://cdn.jsdelivr.net/npm/hyparquet-compressors@1.1.1/+esm';
+import { player, setupReplay } from './replay.js';
 
 const REPO = 'yasumorishima/hormuz-ais';
 const TREE = `https://huggingface.co/api/datasets/${REPO}/tree/main?recursive=true`;
@@ -104,8 +105,15 @@ const KIND = {
   archive: 'the 2026-03 to 2026-04 archive, collected continuously on a Raspberry Pi',
 };
 
+// 'radar' (today's positions and one radar pass) or 'replay' (the archive).
+// Never both: two dates on one map would read as one moment.
+let mode = 'radar';
+let liveLayer = null;
+
 function draw(vessels) {
-  const layer = L.layerGroup().addTo(map);
+  const layer = L.layerGroup();
+  liveLayer = layer;
+  if (mode === 'radar') layer.addTo(map);
   for (const v of vessels) {
     const t = typeOf(v.ship_type);
     const speed = v.speed === null || v.speed === undefined
@@ -412,6 +420,8 @@ async function readPasses(listing) {
 }
 
 const day = p => p.when.slice(0, 10);
+// The same rule as sar_places.slot_of.
+const slotOf = when => when.slice(11, 15);
 const label = p => `${day(p)} ${p.when.slice(11, 16)} UTC`;
 
 const rowsOfPass = new Map();
@@ -531,7 +541,8 @@ function drawHistory(passes, selected, pick) {
 
 async function loadSar(listing) {
   const newest = await newestSeenPass(listing);
-  if (!newest) { saySar('Radar: no processed Sentinel-1 pass over the strait on the Hub yet.'); return; }
+  if (!newest) { saySar('Radar: no processed Sentinel-1 pass over the strait on the Hub yet.'); return null; }
+  newest.slot = slotOf(newest.when);
   const [places, passes] = await Promise.all([readPlaces(listing), readPasses(listing)]);
   // The scene files are the ledger; the table is built after them, so the
   // newest pass can be a run ahead of it.
@@ -541,6 +552,29 @@ async function loadSar(listing) {
   const picker = document.getElementById('pass');
   const older = document.getElementById('older');
   const newer = document.getElementById('newer');
+  const bar = document.getElementById('pass-bar');
+  const barNow = document.getElementById('pass-now');
+  const sameTrack = document.getElementById('same-track');
+  let current = newest.pass;
+  // The passes the slider runs over.
+  const line = () => {
+    const slot = choices.find(p => p.pass === current).slot;
+    return sameTrack.checked ? choices.filter(p => p.slot === slot) : choices;
+  };
+  const place = () => {
+    const own = line();
+    const i = own.findIndex(p => p.pass === current);
+    const p = own[i];
+    const seen = Math.min(100, Math.round(p.covered * 100));
+    bar.max = own.length - 1;
+    bar.value = i;
+    older.disabled = i <= 0;
+    newer.disabled = i >= own.length - 1;
+    barNow.innerHTML = `<b>${esc(label(p))}</b>`
+      + (p.strong === undefined ? '' : ` — ${esc(p.strong)} strong detections`)
+      + `, saw ${esc(seen)}% of the box (${i + 1} of ${own.length})`;
+    bar.setAttribute('aria-valuetext', barNow.textContent);
+  };
   let asked = 0;
   let zoomed = false;
   // Passes cannot be told apart at the scale of the whole Gulf, so the first
@@ -549,34 +583,38 @@ async function loadSar(listing) {
   const pick = id => {
     if (!zoomed && map.getZoom() < map.getBoundsZoom(SAR_BOX)) map.fitBounds(SAR_BOX);
     zoomed = true;
-    show(id);
+    return show(id);
   };
 
   async function show(id) {
     const turn = ++asked;
-    const i = choices.findIndex(p => p.pass === id);
-    const p = choices[i];
+    const p = choices.find(q => q.pass === id);
+    current = id;
     picker.value = id;
-    older.disabled = i <= 0;
-    newer.disabled = i >= choices.length - 1;
+    place();
+    // The lines above the map must not change height under the reader's thumb.
+    sarStatus.style.minHeight = `${sarStatus.offsetHeight}px`;
     // A read that fails must not leave another pass's circles under this
     // date, so the old ones go before the new ones are fetched.
     clearSar();
     saySar(`Radar: reading the pass of <b>${esc(label(p))}</b>…`);
-    if (passes.length > 1) drawHistory(passes, id, pick);
+    if (passes.length > 1) drawHistory(passes, id, q => { play?.stop(); pick(q); });
     try {
       const rows = await rowsFor(p);
-      if (turn !== asked) return;       // another pass was picked meanwhile
+      if (turn !== asked) return false;       // another pass was picked meanwhile
       const { counts, recur } = drawSar(rows, places);
       describePass(p, p.pass === newest.pass, passes, places, counts, recur);
       map.invalidateSize();           // the text above the map changed height
+      return true;
     } catch (e) {
-      if (turn !== asked) return;
+      if (turn !== asked) return false;
       saySar(`Radar: the pass of ${esc(label(p))} did not load: ${esc(e.message)}.`);
       console.error(e);
+      return false;
     }
   }
 
+  let play = null;
   if (choices.length > 1) {
     for (const p of [...choices].reverse()) {
       const o = document.createElement('option');
@@ -585,11 +623,35 @@ async function loadSar(listing) {
         + `, saw ${Math.min(100, Math.round(p.covered * 100))}%`;
       picker.appendChild(o);
     }
-    const step = k => () => {
-      const j = choices.findIndex(p => p.pass === picker.value) + k;
-      if (choices[j]) pick(choices[j].pass);
-    };
-    picker.addEventListener('change', () => pick(picker.value));
+    const beside = k => line()[line().findIndex(p => p.pass === current) + k];
+    const step = k => () => { play.stop(); if (beside(k)) pick(beside(k).pass); };
+    let rewound = false;
+    play = player(document.getElementById('play'), async () => {
+      const next = beside(rewound ? 0 : 1);
+      rewound = false;
+      if (!next) return false;
+      const drawn = await pick(next.pass);
+      if (drawn && beside(1)) rowsFor(beside(1)).catch(() => {});   // read ahead
+      return drawn;
+    }, 1200, () => {
+      // Across tracks, circles would come and go with the satellite's view.
+      sameTrack.checked = true;
+      rewound = !beside(1);
+      if (rewound) current = line()[0].pass;
+      place();
+    });
+    let settle = 0;
+    bar.addEventListener('input', () => {
+      play.stop();
+      asked += 1;                     // a read still under way is out of date
+      current = line()[Number(bar.value)].pass;
+      place();                        // the date follows the thumb at once
+      clearTimeout(settle);
+      settle = setTimeout(() => pick(current), 120);
+    });
+    sameTrack.addEventListener('change', () => { play.stop(); place(); });
+    window.addEventListener('resize', () => { sarStatus.style.minHeight = ''; });
+    picker.addEventListener('change', () => { play.stop(); pick(picker.value); });
     older.addEventListener('click', step(-1));
     newer.addEventListener('click', step(1));
     document.getElementById('history').hidden = false;
@@ -598,7 +660,39 @@ async function loadSar(listing) {
   }
   document.getElementById('layers').addEventListener('toggle', () => map.invalidateSize());
   await show(newest.pass);
+  return {
+    hide() { play?.stop(); asked += 1; clearSar(); },
+    show() { return show(current); },
+  };
 }
+
+// ---------------------------------------------------------- the two views --
+
+let radar = null;
+const replay = setupReplay({ map, esc, typeOf });
+
+function setMode(next) {
+  if (next === mode) return;
+  mode = next;
+  const old = mode === 'replay';
+  document.getElementById('tab-radar').setAttribute('aria-pressed', String(!old));
+  document.getElementById('tab-replay').setAttribute('aria-pressed', String(old));
+  document.getElementById('replay').hidden = !old;
+  document.body.classList.toggle('replaying', old);
+  if (old) {
+    radar?.hide();
+    liveLayer?.remove();
+    legend.addTo(map);
+    replay.open().then(() => map.invalidateSize());
+  } else {
+    replay.close();
+    liveLayer?.addTo(map);
+    radar?.show();
+  }
+  map.invalidateSize();
+}
+document.getElementById('tab-radar').addEventListener('click', () => setMode('radar'));
+document.getElementById('tab-replay').addEventListener('click', () => setMode('replay'));
 
 async function main() {
   const listing = await listAll(TREE);
@@ -609,7 +703,7 @@ async function main() {
         + `<a href="https://huggingface.co/datasets/${REPO}">browse the dataset</a>.`);
       console.error(e);
     }),
-    loadSar(listing).catch(e => {
+    loadSar(listing).then(r => { radar = r; if (mode === 'replay') r?.hide(); }).catch(e => {
       saySar(`Radar layer did not load: ${esc(e.message)}.`);
       console.error(e);
     }),
