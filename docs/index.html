@@ -48,8 +48,14 @@
     border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; min-height: 34px; }
   .tabs button[aria-pressed="true"] { border-color: var(--accent); background: #16304a; }
   .slide { display: flex; align-items: center; gap: 10px; }
-  .slide label { width: 3em; color: var(--dim); }
-  .slide input { flex: 1; min-width: 0; height: 34px; margin: 0; accent-color: var(--accent);
+  .slide { align-items: flex-start; }
+  .time { flex: 1; min-width: 0; }
+  /* Marks sit under the thumb's centre, which stops half a thumb from each end. */
+  .scale { position: relative; height: 24px; margin: -6px 8px 0; font-size: 11px; color: var(--dim); }
+  .scale span { position: absolute; top: 7px; transform: translateX(-50%); }
+  .scale i { position: absolute; top: 0; width: 2px; height: 6px; margin-left: -1px; background: var(--ink); }
+  .now .clock { font-size: 17px; margin-right: 6px; }
+  .slide input { display: block; width: 100%; height: 34px; margin: 0; accent-color: var(--accent);
     cursor: pointer; }
   .slide button { font: inherit; color: var(--ink); background: var(--bg); cursor: pointer;
     border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; min-height: 34px; }
@@ -103,8 +109,8 @@
   #layers .leaflet-control-layers { float: none; margin: 6px 0 0; border: 0; box-shadow: none;
     padding: 0; }
   #layers label { display: block; padding: 5px 0; }
-  @media (max-width: 640px) { .pick select { order: 1; width: 100%; } .check { order: 2; }
-    #map { min-height: 55vh; } .now { min-height: 3em; } }
+  @media (max-width: 640px) { #pass { order: 1; width: 100%; } .check { order: 2; }
+    #map { min-height: 55vh; } .now { min-height: 3.6em; } #pass-now { min-height: 5.4em; } }
   @media (max-width: 640px) { h1 { font-size: 15px; } header { padding: 8px 12px; } }
 </style>
 </head>
@@ -162,33 +168,38 @@
   <div id="history" hidden>
     <div class="slide">
       <button type="button" id="play">▶ Play</button>
-      <input type="range" id="pass-bar" min="0" value="0" step="1" aria-label="Radar pass, by date">
+      <div class="time"><input type="range" id="clock" min="0" value="0" step="1" aria-label="Date and time">
+        <div class="scale" id="scale" aria-hidden="true"></div></div>
     </div>
     <div class="now" id="pass-now"></div>
     <div class="pick">
-      <button type="button" id="older">Older</button>
+      <select id="period" aria-label="Period on the slider">
+        <option value="7">Last 7 days</option>
+        <option value="30" selected>Last 30 days</option>
+        <option value="0">Everything</option>
+      </select>
+      <button type="button" id="older">Previous pass</button>
       <select id="pass" aria-label="Radar pass"></select>
-      <button type="button" id="newer">Newer</button>
+      <button type="button" id="newer">Next pass</button>
       <label class="check"><input type="checkbox" id="same-track"> Same satellite track only</label>
     </div>
     <p class="hint">
-      Passes on different tracks see different parts of the box, so circles come
-      and go because the satellite looked elsewhere. Play keeps to one track.
-      Circles in two passes are not matched to each other.
+      The slider moves through time. Radar sees one instant every day or two (the
+      small marks), so between passes the circles stay where they were and
+      <strong>fade</strong>: nothing was observed then. Tracks see different parts of
+      the box, so circles also come and go because the satellite looked elsewhere;
+      tick the box to compare like with like. Circles in two passes are not matched
+      to each other.
     </p>
   </div>
   <div id="replay" hidden>
     <div class="slide">
-      <label for="day">Day</label>
-      <input type="range" id="day" min="0" max="28" value="0" step="1">
-    </div>
-    <div class="slide">
-      <label for="hour">Hour</label>
-      <input type="range" id="hour" min="0" max="23" value="0" step="1">
+      <button type="button" id="replay-play">▶ Play</button>
+      <div class="time"><input type="range" id="hours" min="0" max="695" value="0" step="1" aria-label="Date and time">
+        <div class="scale" id="replay-scale" aria-hidden="true"></div></div>
     </div>
     <div class="now" id="replay-now"></div>
     <div class="pick">
-      <button type="button" id="replay-play">▶ Play</button>
       <button type="button" id="hour-back">−1 hour</button>
       <button type="button" id="hour-on">+1 hour</button>
     </div>
