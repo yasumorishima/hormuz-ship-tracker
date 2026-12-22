@@ -37,6 +37,27 @@ MIN_COVERED = 0.02
 DEFAULT_HOURS = 504.0
 DEFAULT_MAX_SCENES = 6
 
+# A scene that fails is retried on every run until it leaves the window, and
+# used to turn all of those runs red: one broken file, three weeks of failures
+# hiding anything else that broke. So it is red while it is new enough to be
+# news, quiet (but still retried, and still listed) in between, and red again
+# in its last days, when what is about to happen is a permanent gap. An outage
+# stays red throughout: a pass arrives every two days or so, so there is always
+# a new scene failing.
+RED_WHILE_NEW_DAYS = 5.0
+RED_BEFORE_LOST_DAYS = 2.0
+
+
+def failure_is_red(acq_time: str | None, now: datetime, window_hours: float) -> bool:
+    """Whether a scene that failed should fail the run. Unknown age is red."""
+    try:
+        taken = datetime.fromisoformat(str(acq_time).replace("Z", "+00:00"))
+        age_days = (now - taken).total_seconds() / 86400
+    except (ValueError, TypeError):
+        return True
+    return (age_days < RED_WHILE_NEW_DAYS
+            or age_days > window_hours / 24 - RED_BEFORE_LOST_DAYS)
+
 
 def select(scenes: list[dict], already: set[str], max_scenes: int) -> list[dict]:
     """The scenes to do this run: not done yet, oldest first, at most `max_scenes`.
@@ -117,8 +138,14 @@ def main(argv=None) -> int:
             # as long as it stays inside the window. Nothing is written for it,
             # so it is retried rather than recorded as done.
             logger.error("%s failed: %s", scene["scene_id"], exc)
-            summary["failed"].append({"scene_id": scene["scene_id"],
+            red = failure_is_red(scene["acq_time"], now, args.hours)
+            summary["failed"].append({"scene_id": scene["scene_id"], "red": red,
                                       "error": f"{type(exc).__name__}: {exc}"})
+            if not red:
+                # stderr: stdout is the JSON summary the workflow keeps.
+                print(f"::warning::{scene['scene_id']} still cannot be read; "
+                      "it is retried every run until it leaves the window",
+                      file=sys.stderr)
             continue
         summary["rows"].append({k: row[k] for k in (
             "scene_id", "acq_time", "orbit_state", "aoi_covered_frac",
@@ -134,14 +161,14 @@ def main(argv=None) -> int:
             summary["places"] = sar_places.refresh()
         except Exception as exc:                      # noqa: BLE001
             logger.error("places table not rebuilt: %s", exc)
-            summary["failed"].append({"scene_id": "sar_places",
+            summary["failed"].append({"scene_id": "sar_places", "red": True,
                                       "error": f"{type(exc).__name__}: {exc}"})
 
     print(json.dumps(summary, indent=2, default=str))
-    # Red when anything failed, even if other scenes went through: a run that
-    # silently drops one scene a day is how a gap gets old enough to fall out
-    # of the window for good.
-    return 1 if summary["failed"] else 0
+    # Red even if other scenes went through: a run that silently drops one
+    # scene a day is how a gap gets old enough to fall out of the window for
+    # good. `failure_is_red` says which failures are old news.
+    return 1 if any(f["red"] for f in summary["failed"]) else 0
 
 
 if __name__ == "__main__":
