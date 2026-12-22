@@ -8,6 +8,7 @@ pin the order that prevents it.
 import os
 import sys
 import unittest
+from datetime import datetime, timedelta, timezone
 from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
@@ -71,6 +72,48 @@ class PlacesRefreshTest(unittest.TestCase):
         refresh = mock.Mock()
         self.assertEqual(self.run_main(refresh, ["--dry-run"]), 0)
         refresh.assert_not_called()
+
+
+class UnreadableSceneTest(unittest.TestCase):
+    """One broken file must not keep the daily run red for three weeks, and
+    must not be lost in silence either."""
+
+    NOW = datetime(2026, 12, 22, 12, tzinfo=timezone.utc)
+
+    def red(self, days, hours=sar_collect.DEFAULT_HOURS):
+        acq = (self.NOW - timedelta(days=days)).isoformat().replace("+00:00", "Z")
+        return sar_collect.failure_is_red(acq, self.NOW, hours)
+
+    def test_new_is_red_old_is_quiet_and_the_last_days_are_red_again(self):
+        self.assertEqual([self.red(d) for d in (0.5, 4.9, 5.1, 12, 18.9, 19.1, 20.9)],
+                         [True, True, False, False, False, True, True])
+
+    def test_a_short_window_or_an_unknown_date_is_always_red(self):
+        self.assertTrue(all(self.red(d, hours=72) for d in (0.5, 1.5, 2.9)))
+        for bad in (None, "", "yesterday", "2026-12-20T02:14:16"):
+            self.assertTrue(sar_collect.failure_is_red(bad, self.NOW, 504), bad)
+
+    def run_main(self, ages, process):
+        now = datetime.now(timezone.utc)
+        scenes = [{"scene_id": f"S{a}", "acq_time": (now - timedelta(days=a)).isoformat()}
+                  for a in ages]
+        with mock.patch.object(sar_collect.sar_scene, "search", return_value=scenes), \
+                mock.patch.object(sar_collect.sar_store, "list_files", return_value=[]), \
+                mock.patch.object(sar_collect.sar_scene, "load_land_mask", return_value=None), \
+                mock.patch.object(sar_collect, "process", side_effect=process) as p, \
+                mock.patch.object(sar_collect.sar_places, "refresh", return_value={}), \
+                mock.patch("builtins.print") as out:
+            code = sar_collect.main([])
+        return code, p.call_count, " ".join(str(c) for c in out.call_args_list)
+
+    def test_an_old_failure_is_retried_and_reported_but_not_red(self):
+        code, calls, out = self.run_main([10], OSError("truncated"))
+        self.assertEqual((code, calls), (0, 1))
+        self.assertIn("::warning::S10", out)
+        self.assertIn("truncated", out)
+
+    def test_an_outage_is_red_because_the_new_scene_fails_too(self):
+        self.assertEqual(self.run_main([10, 1], OSError("down"))[:2], (1, 2))
 
 
 if __name__ == "__main__":
