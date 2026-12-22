@@ -42,3 +42,48 @@ How it will be read:
 
 Even in the second case it is bright objects that became fewer. Whether they
 were ships, and why they left, this cannot say.
+
+## Result (2026-12-22)
+
+`python scripts/sar_trend.py`, 67 passes from 2026-09-10 to 12-21; every number
+is in `docs/sar_trend.json`. Slopes are per 30 days with a 95% interval.
+
+| slot | all | with sea added | SNR > 40 |
+|---|---:|---:|---:|
+| 02:0x | −12% (−22 to −1) | −12% (−20 to −4) | −11% |
+| 02:1x | −6% (−11 to 0) | −4% (−9 to +1) | −7% |
+| 14:1x | **−11% (−15 to −7)** | −11% (−15 to −8) | −10% |
+| 14:2x | −5% (−19 to +11) | −5% (−15 to +7) | −4% |
+
+- **Sea**: adding it does not move the 14:1x slope.
+- **Fixed objects**: no significant change (share p = 0.32, SNR p = 0.26), but
+  with 11 places the interval is wide enough to hide a fall as large as the one
+  being explained. This control does not clear the radar by itself.
+- **Place** does. From about 314 a pass in the first six to 239 in the last
+  six, 80% of the net loss is in six 0.3° cells, and three of them fell by a
+  third per month: 55.9E 26.1N (23 to 6), 56.8E 25.5N (24 to 11) and 56.2E
+  25.5N (16 to 7); cells are named by their south-west corner. Elsewhere the
+  slope is −4% (−11 to +3). A radar that sees less would lose them everywhere.
+- **Second view**: the six cells were chosen on 14:1x alone. The other three
+  slots, which had no part in the choice, fall there too: −22% (p < 0.001),
+  −8% (p = 0.003) and −15% (p = 0.02). Outside them, none does.
+- **Which**: all lengths fall alike (−12%, −9%, −13%). Detections at recurring
+  places do not fall (16 to 19 a pass); that comparison leans towards spots
+  that persist, so it supports the reading and does not prove it.
+
+By the rule above this is **something left**, in particular places, and not a
+change in what the radar can see. Two limits. The trend covers three and a half
+months, so it may be the season. And these are bright objects, not ships.
+
+## Second question: is it the season? (plan, committed before the scenes were read)
+
+Planetary Computer has the same track for 2025. Every 14:1x scene from
+2025-09-09 to 2025-12-21 goes through the shipped detector (v1, same mask,
+same cuts), and the slope is fitted the same way for the whole box and for the
+six cells above.
+
+- **Season likely**: the 2025 slope over the six cells is negative with p < 0.05.
+- **Not the season**: its interval lies wholly above the 2026 slope of −17%.
+- **Undecided** otherwise.
+
+The levels of the two years are reported side by side, with no rule attached.
