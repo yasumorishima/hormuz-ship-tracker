@@ -18,7 +18,7 @@ HF dataset `yasumorishima/hormuz-ais` に積んで、GitHub Pages の地図（`d
 - **秘密情報は使わない**。`HF_TOKEN` と aisstream のキーは Actions の secrets にだけある。SAR 側は匿名で取れるので、
   smoke も検証も秘密なしで回す（**本番キーをバグ探しに使わない**）。
 - 依存：`pip install -r requirements-test.txt`（SAR の依存も含む・`websockets==15.0.1` と `shapely==2.0.7` は固定のまま緩めない）。
-  検査は `tests.yml` と同じ `unittest.defaultTestLoader.discover("tests")`（12-22 時点で 183 件・skip 1 件でも赤扱い）＋ `python scripts/sar_smoke.py`（実シーン 1 枚）。
+  検査は `tests.yml` と同じ `unittest.defaultTestLoader.discover("tests")`（12-22 時点で 190 件・skip 1 件でも赤扱い）＋ `python scripts/sar_smoke.py`（実シーン 1 枚）。
   **検出器を触る PR は `python scripts/sar_diff.py --stored --scenes 4`（差 0 件が条件）と、変更の A/B 差分（予想を先に書く）を付ける**（`docs/sar_diff.md`）。
   `scripts/generate_sar_water_mask.py` はピーク約 4.4GB（コンテナなら回せる。RPi5 では回せなかった）。
 
@@ -116,6 +116,11 @@ HF dataset `yasumorishima/hormuz-ais` に積んで、GitHub Pages の地図（`d
    10 パス以上かつ 2 スロット以上を「recurring」。地図は最新パスの強い検出のうち地点から 100m 以内をオレンジで別層に、
    文言は「structure or an anchorage」「may still be a ship」（`test_site` で固定）。偶然（500m ずらし）では 1 地点・実データ 36 地点。
    places.parquet は 11-28 に HF で確認済み。地図のオレンジ層は 12-02 に目視確認（13 件）。
+   （12-22 追加）**過去のパスを見る**：`sar/passes/v1/passes.parquet`（`sar_places.build_passes`・地点表と同じコミット・表が HF に無ければ新シーンが無くても作る）。
+   地図は日付で切り替え、取得スロット別に 4 枚の推移グラフ。**数を比べてよいのは同じスロットの中だけ**（スロット内の採点水面は 1% 以内・スロット間は箱の 30–96%）。
+   **荒れた海で数が減る**（sea_median_dn との順位相関 −0.28〜−0.72・4 スロット全部負・67 パス）＝減少を「船が減った」と言わない。
+   14:1x は 09 月 324 → 12 月 226 と単調に近く減っている（時間との順位相関 −0.86・原因は未調査）。
+   Leaflet の `collapsed: true` はタップで開いた瞬間に閉じる＝狭い画面では一覧を地図の外の `<details>` に移している。
 5. AIS 側は触らない（コスト 0 の待機）。海峡の枠に日々まとまって入るようになったら SAR の precision を AIS で測り直す。今の 30 日 47 行では足りない。
 6. 既知の弱点（未発生）：読めないシーンが 1 枚あると、撮影から 5 日までと窓（21 日）を出る前の 2 日だけ sar-collect が赤（間は毎回再試行し警告だけ・12-22）。見張りは API の一時的な空返事でも赤になる（10-22 に 1 回・単発なら放置）。
    `sar_survey` の STAC ids 検索は 20 件ずつ（83 件一度で 504・11-07）。

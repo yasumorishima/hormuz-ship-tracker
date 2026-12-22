@@ -85,6 +85,27 @@ class PageTest(unittest.TestCase):
         self.assertIsNotNone(m, "SAR_RECUR_M is no longer a literal in map.js")
         self.assertEqual(float(m.group(1)), sar_places.LINK_KM * 1000)
 
+    def test_the_history_reads_the_table_the_collector_writes(self):
+        sys.path.insert(0, str(ROOT / "src"))
+        import sar_places
+        self.assertIn(f"const SAR_PASSES = '{sar_places.PASSES_PATH}';", self.js)
+        m = re.search(r"const SAR_PASS_COLUMNS = \[(.*?)\];", self.js, re.S)
+        asked = re.findall(r"'(\w+)'", m.group(1))
+        self.assertGreater(len(asked), 5)
+        self.assertLessEqual(set(asked), set(sar_places.PASS_COLUMNS))
+
+    def test_the_radar_box_matches_the_grid(self):
+        sys.path.insert(0, str(ROOT / "src"))
+        import sar_columns as c
+        self.assertIn(f"const SAR_BOX = [[{c.AOI_SOUTH}, {c.AOI_WEST}], "
+                      f"[{c.AOI_NORTH}, {c.AOI_EAST}]];", self.js)
+
+    def test_the_history_says_what_a_change_in_the_count_can_be(self):
+        text = " ".join(self.html.split())
+        for phrase in ("Not a ship count.", "within one chart only",
+                       "rough sea hides targets"):
+            self.assertIn(phrase, text)
+
     def test_the_recurrence_flag_never_says_not_a_ship(self):
         """Anchorages recur too (docs/sar_recur_s2.md): the flag may say
         "structure or anchorage", and must say the one shown may be a ship."""
@@ -170,7 +191,7 @@ class PageTest(unittest.TestCase):
         for expr in ("esc(source.path)", "esc(e.message)", "esc(v.ship_name",
                      "esc(val)"):
             self.assertIn(expr, self.js)
-        for expr in ("esc(e.message)}.`", "esc(when)", "esc(age)"):
+        for expr in ("esc(e.message)}.`", "esc(label(p))", "esc(age)"):
             self.assertIn(expr, self.js)
 
 

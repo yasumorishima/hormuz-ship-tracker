@@ -270,6 +270,27 @@ AOI: of 2,931 candidates in one scene, 1,633 were vessel-sized, 1,240 too
 small and 58 too long — and 48% of the vessel-sized ones were within a
 kilometre of the shore. A count of them is not a count of ships.
 
+### Looking back over past passes
+
+The map opens on the newest pass and can be moved to any earlier one.
+`sar/passes/v1/passes.parquet` (`build_passes` in `src/sar_places.py`) holds
+one row per pass, so the browser reads one table instead of every scene file.
+
+The charts are split by acquisition slot because that is what makes two counts
+comparable. Measured 2026-12-22 over 67 passes (09-09 to 12-21):
+
+| slot (UTC) | passes | box seen | strong detections, median (range) | rank correlation with sea brightness |
+|---|---:|---:|---:|---:|
+| 02:0x | 15 | 62% | 121 (60–187) | −0.61 (p = 0.02) |
+| 02:1x | 18 | 64–66% | 217 (168–311) | −0.34 (p = 0.16) |
+| 14:1x | 17 | 94–96% | 268 (226–360) | −0.28 (p = 0.27) |
+| 14:2x | 17 | 30% | 77 (49–134) | −0.72 (p < 0.01) |
+
+Within a slot the scored water stays within 1%. Sea brightness
+(`sea_median_dn`) rises with wind, and the detector's threshold rises with it,
+so a rough day hides targets: a fall in the count is not by itself fewer ships.
+The page says so next to the charts.
+
 ### What the map shows, and why
 
 Measured 2026-11-07 by `python src/sar_survey.py --vh` (needs the test

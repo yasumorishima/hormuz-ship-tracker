@@ -96,5 +96,45 @@ class PlacesTest(unittest.TestCase):
         self.assertFalse(bool(ctrl.recurring.any()) if len(ctrl) else False)
 
 
+@unittest.skipIf(pd is None, "pandas not installed")
+class PassesTest(unittest.TestCase):
+    """The map's history: one row per pass, counting what the map draws."""
+
+    def build(self, points, extra_scenes=()):
+        det, scenes = tables(points)
+        for col, v in (("platform", "S1C"), ("orbit_state", "descending"),
+                       ("aoi_covered_frac", 0.3), ("scored_water_km2", 7000.0),
+                       ("sea_median_dn", 50.0)):
+            scenes[col] = v
+        scenes = pd.concat([scenes, pd.DataFrame(extra_scenes)], ignore_index=True)
+        return sar_places.build_passes(det, scenes)
+
+    def test_only_the_maps_default_layer_is_counted(self):
+        out = self.build([(1, "02", 56.0, 26.3, 50, 5, True), (1, "02", 56.1, 26.3, 50, 5, True),
+                          (1, "02", 56.2, 26.3, 15, 5, True), (1, "02", 56.3, 26.3, 50, 1, True),
+                          (1, "02", 56.4, 26.3, 50, 5, False)])
+        self.assertEqual(out.n_strong.tolist(), [2])
+        self.assertEqual(list(out.columns), sar_places.PASS_COLUMNS)
+
+    def test_a_pass_with_nothing_strong_is_a_zero_and_not_a_gap(self):
+        out = self.build([(3, "14", 56.0, 26.3, 12, 5, True), (1, "02", 56.0, 26.3, 50, 5, True)])
+        self.assertEqual(out.n_strong.tolist(), [1, 0])
+        self.assertEqual(out.slot.tolist(), ["02:1", "14:2"])
+
+    def test_slices_of_one_pass_are_one_row_and_a_clipped_slice_is_left_out(self):
+        a = scene_id(1, "02")
+        row = {"status": "ok", "platform": "S1C", "orbit_state": "descending",
+               "aoi_covered_frac": 0.25, "scored_water_km2": 5000.0, "sea_median_dn": 60.0}
+        b = a.replace("T020000", "T020030", 1)
+        c = a.replace("T020000", "T020100", 1)
+        out = self.build([(1, "02", 56.0, 26.3, 50, 5, True)], [
+            {**row, "scene_id": b, "acq_time": "2026-10-01T02:14:25Z"},
+            {**row, "scene_id": c, "acq_time": "2026-10-01T02:14:50Z", "status": "no_overlap"}])
+        self.assertEqual(len(out), 1)
+        self.assertEqual(out.scene_ids[0], f"{a},{b}")
+        self.assertAlmostEqual(float(out.aoi_covered_frac[0]), 0.55, places=5)
+        self.assertEqual(float(out.scored_water_km2[0]), 12000.0)
+
+
 if __name__ == "__main__":
     unittest.main()
