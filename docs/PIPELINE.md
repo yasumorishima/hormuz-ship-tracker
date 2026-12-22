@@ -291,6 +291,9 @@ Within a slot the scored water stays within 1%. Sea brightness
 so a rough day hides targets: a fall in the count is not by itself fewer ships.
 The page says so next to the charts.
 
+The fall in the 14:1x slot was followed up the same day (`docs/sar_trend.md`):
+neither the sea nor the season explains it, and it sits in a few places.
+
 ### What the map shows, and why
 
 Measured 2026-11-07 by `python src/sar_survey.py --vh` (needs the test

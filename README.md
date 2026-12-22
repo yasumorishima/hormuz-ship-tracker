@@ -9,10 +9,11 @@ Collection, storage and publishing all run on free hosted infrastructure — Git
 > aisstream.io accepts the subscription and sends little or nothing for this
 > water. Measured 2026-09-16 and 09-17: three minutes of the **whole world** on
 > the same connection returned 9,500–12,300 vessels, **none inside the
-> strait**. Since then receivers have appeared at a few Gulf ports: 2,811
-> positions from 674 vessels over 47 days (2026-10-06 to 11-30), three quarters
-> of them around Dubai, and **47 positions from 36 vessels inside the strait
-> (55.8–57.5E, 25.8–27.0N)** in all that time — 1 to 11 positions a day lately.
+> strait**. Since then receivers have appeared at a few Gulf ports: 2,846
+> positions from 675 vessels over 65 days with data (2026-10-06 to 12-20),
+> three quarters of them around Dubai, and **47 positions from 36 vessels
+> inside the strait (55.8–57.5E, 25.8–27.0N)**, the last of them on 10-21.
+> December brought 1 to 5 positions a day.
 >
 > The AIS collector keeps sampling every fifteen minutes, so it picks coverage
 > up by itself if it grows. **A second collector watches the same water with
@@ -44,8 +45,8 @@ transmitting — including the ships that would rather not be seen, which in
 this strait is not a hypothetical.
 
 A pass comes **about once every two days** (two satellites), the imagery is
-free and needs no account: **119 scenes from 2026-09-09 to 11-30** so far
-(when last checked against the catalogue, 2026-11-07, it held every scene). A 200 km box is
+free and needs no account: **151 scenes from 2026-09-09 to 12-21** so far
+(checked against the catalogue on 2026-12-22, it held every scene). A 200 km box is
 cut out of each 702 MB file by byte range, and vessel-sized bright objects are
 picked out against a local background. The [live map](https://yasumorishima.github.io/hormuz-ship-tracker/)
 draws the latest pass, and can step back through every earlier one, with a
@@ -69,6 +70,15 @@ Most of the misses were AIS positions that cannot be real — hundreds of
 vessels reporting one point — and without them it was 20 of 27. That
 measures recall only — an unmatched radar detection may be a buoy, a rig, or a
 ship with its transponder off, and this data cannot tell them apart.
+
+The first thing the history showed is a fall. On the track that sees most of
+the box, strong detections went **from about 314 a pass in September and
+October to 239 in November and December**, 11% a month. It is not the sea state,
+it is concentrated in a few places, and the other tracks see it there too; on
+the same track a year earlier the count rose slightly, so it is not simply the
+season. These are bright objects and not a ship count, one earlier year is not
+a baseline, and nothing here says why. The plan was written before the
+measurement: [docs/sar_trend.md](docs/sar_trend.md).
 
 The hard part is not finding bright things on dark water; it is not calling
 the land a ship. Ten kilometres out, the coarse coastline the AIS side uses
