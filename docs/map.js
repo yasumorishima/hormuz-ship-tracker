@@ -1,12 +1,9 @@
-import { asyncBufferFromUrl, parquetReadObjects }
-  from 'https://cdn.jsdelivr.net/npm/hyparquet@1.31.0/+esm';
-import { compressors }
-  from 'https://cdn.jsdelivr.net/npm/hyparquet-compressors@1.1.1/+esm';
+import {
+  REPO, TREE, TYPES, typeOf, esc, listAll, SAR_MIN_SHORE_KM, SAR_MIN_SNR, SAR_SCENES,
+  SAR_RECUR_COLOUR, PLAY_HOURS, SAR_BOX, SAR_SCENE_COLUMNS, readRows, nearestPlace,
+  readPlaces, readPasses, rowsFor, day, slotOf, label,
+} from './common.js';
 import { HOUR, dateMarks, player, setupReplay } from './replay.js';
-
-const REPO = 'yasumorishima/hormuz-ais';
-const TREE = `https://huggingface.co/api/datasets/${REPO}/tree/main?recursive=true`;
-const FILE = p => `https://huggingface.co/datasets/${REPO}/resolve/main/${p}`;
 
 // Matches the collector's bounding box (src/ais_parse.py).
 const BBOX = [[22.0, 48.0], [30.5, 60.0]];
@@ -15,24 +12,8 @@ const BBOX = [[22.0, 48.0], [30.5, 60.0]];
 // filter the rendered snapshots use, so the map and the PNGs agree.
 const isAnomalous = v => v.speed === null || v.speed === undefined || v.speed >= 40;
 
-const TYPES = [
-  { name: 'Tanker',    colour: '#ff6b6b', test: t => t >= 80 && t <= 89 },
-  { name: 'Cargo',     colour: '#4aa8ff', test: t => t >= 70 && t <= 79 },
-  { name: 'Tug / pilot', colour: '#9b7bff', test: t => t >= 50 && t <= 59 },
-  { name: 'Passenger', colour: '#4ade80', test: t => t >= 60 && t <= 69 },
-  { name: 'Fishing',   colour: '#ffd166', test: t => t === 30 },
-  { name: 'Other / unknown', colour: '#8fa3b6', test: () => true },
-];
-const typeOf = t => TYPES.find(x => x.test(Number(t)));
-
 const status = document.getElementById('status');
 const say = html => { status.innerHTML = html; };
-
-// Anything that came from the dataset listing, an error, or a vessel record
-// came from outside this page. `say` and the popups build markup, so every
-// such value goes through here first.
-const esc = v => String(v).replace(/[&<>"']/g,
-  c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const map = L.map('map', { preferCanvas: true, attributionControl: false })
   .fitBounds(BBOX);
@@ -142,33 +123,12 @@ legend.onAdd = () => {
   return div;
 };
 
-/** The tree endpoint pages at a thousand entries.
- *
- * `daily/` gains a file every day and nothing removes them, so one page stops
- * being the whole listing eventually — and a page that happens to omit the
- * newest file would leave the map quietly drawing stale data. The Hub exposes
- * `Link` to cross-origin readers, so the cursor is followable from here.
- */
-async function listAll(url) {
-  const entries = [];
-  while (url) {
-    const r = await fetch(url);
-    if (!r.ok) throw new Error(`the dataset listing returned ${r.status}`);
-    entries.push(...await r.json());
-    const link = r.headers.get('Link') || '';
-    const next = link.match(/<([^>]+)>;\s*rel="next"/);
-    url = next ? next[1] : null;
-  }
-  return entries;
-}
-
 async function load(listing) {
   const source = chooseSource(listing);
   if (!source) throw new Error('the dataset holds no parquet files yet');
 
   say(`Reading <b>${esc(source.path)}</b>…`);
-  const file = await asyncBufferFromUrl({ url: FILE(source.path) });
-  const rows = await parquetReadObjects({ file, compressors, columns: COLUMNS });
+  const rows = await readRows(source.path, COLUMNS);
   const vessels = latestPerVessel(rows);
 
   draw(vessels);
@@ -191,43 +151,6 @@ async function load(listing) {
 // its own failure. A radar detection is a bright object of the right size,
 // not a ship, and nothing here joins it to an AIS identity.
 //
-// What is shown by default, measured over the 74 scenes on the Hub on
-// 2026-11-07 (src/sar_survey.py; docs/PIPELINE.md "What the map shows, and
-// why"; raw output docs/sar_survey.json):
-// - SAR_MIN_SHORE_KM: from 3 km out the rate of vessel-sized detections is
-//   near the open-sea rate (6.2 at 3-10 km, 4.5 beyond, per 100 km^2); at
-//   0.2-1 km it is 98.
-// - SAR_MIN_SNR: beyond 3 km, 89% of detections above SNR 20 also stand out
-//   in the VH channel, against under 1% at random water; at or below 20, 6%.
-//   The weak ones may be small craft VH misses or sea clutter; the table
-//   cannot say which, so they are drawn only on request.
-// Both are held equal to sar_columns by tests/test_site.py.
-const SAR_MIN_SHORE_KM = 3;
-const SAR_MIN_SNR = 20;
-const SAR_DET = 'sar/det/v1/';
-const SAR_SCENES = 'sar/scenes/v1/';
-// Places strong detections keep returning to (src/sar_places.py; rule in
-// docs/sar_recur_flag.md). A latest-pass detection within SAR_RECUR_M of a
-// flagged place is drawn apart: "a structure or an anchorage" — never "not a
-// ship", because anchorages recur too (docs/sar_recur_s2.md). Held equal to
-// sar_places by tests/test_site.py.
-const SAR_PLACES = 'sar/places/v1/places.parquet';
-const SAR_RECUR_M = 100;
-const SAR_RECUR_COLOUR = '#e9a23b';
-// One row per pass (src/sar_places.py build_passes), for looking back. Counts
-// are compared within a `slot` only: passes of one slot follow the same track
-// and see the same water to within 1%, while the four slots see 30% to 96% of
-// the box.
-const SAR_PASSES = 'sar/passes/v1/passes.parquet';
-const SAR_PASS_COLUMNS = ['pass', 'acq_time', 'slot', 'platform', 'orbit_state', 'scene_ids',
-                          'aoi_covered_frac', 'sea_median_dn', 'n_strong'];
-// How far the clock moves per tick of the play button: a day in about 1.2 s.
-const PLAY_HOURS = 2;
-// The radar box (sar_columns AOI), a small corner of the collection area.
-const SAR_BOX = [[25.5, 55.6], [27.3, 57.4]];
-const SAR_SCENE_COLUMNS = ['scene_id', 'acq_time', 'status', 'aoi_covered_frac'];
-const SAR_COLUMNS = ['acq_time', 'platform', 'orbit_state', 'latitude', 'longitude',
-                     'dist_to_land_km', 'length_m', 'snr', 'vessel_sized'];
 const sarStatus = document.getElementById('sar-status');
 const saySar = html => { sarStatus.innerHTML = html; };
 
@@ -253,11 +176,6 @@ function passesNewestFirst(entries) {
   }
   const newestStart = slices => slices.map(start).sort().pop();
   return [...byPass.values()].sort((x, y) => (newestStart(x) < newestStart(y) ? 1 : -1));
-}
-
-async function readRows(path, columns) {
-  const file = await asyncBufferFromUrl({ url: FILE(path) });
-  return parquetReadObjects({ file, compressors, columns });
 }
 
 /** The newest pass that actually looked at the AOI.
@@ -296,20 +214,6 @@ const SAR_BANDS = [
   { name: 'Radar, within 1 km of shore (mixed with terrain)', on: false,
     test: d => d < 1, colour: '#9a7b52' },
 ];
-
-/** The flagged place within SAR_RECUR_M of a point, or null. A flat scan:
- * there are a few dozen flagged places and a few hundred detections. */
-function nearestPlace(places, lat, lon) {
-  const kmLat = 110.95;
-  const kmLon = 111.32 * Math.cos(lat * Math.PI / 180);
-  let best = null;
-  let bestM = SAR_RECUR_M;
-  for (const p of places) {
-    const m = 1000 * Math.hypot((p.latitude - lat) * kmLat, (p.longitude - lon) * kmLon);
-    if (m <= bestM) { best = p; bestM = m; }
-  }
-  return best;
-}
 
 // What is on the map now, and which layers the reader has switched on; both
 // outlive a change of pass.
@@ -389,57 +293,11 @@ function drawSar(rows, places) {
   return { counts, recur };
 }
 
-/** Flagged places, or null when the table is missing or unreadable — the
- * layer then draws exactly as it did before the flag existed. */
-async function readPlaces(listing) {
-  if (!listing.some(e => e.type === 'file' && e.path === SAR_PLACES)) return null;
-  try {
-    const rows = await readRows(SAR_PLACES, ['longitude', 'latitude', 'n_passes', 'n_slots',
-      'first_seen', 'last_seen', 'recurring']);
-    return rows.filter(p => p.recurring).map(p => ({ ...p,
-      n_passes: Number(p.n_passes), n_slots: Number(p.n_slots),
-      first_seen: String(p.first_seen), last_seen: String(p.last_seen) }));
-  } catch (e) {
-    console.error(e);
-    return null;
-  }
-}
-
 const median = xs => {
   const v = [...xs].sort((a, b) => a - b);
   const m = v.length >> 1;
   return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
 };
-
-/** Every pass on record, oldest first, or [] when the table is missing or
- * unreadable — the page then shows the newest pass only, as it used to. */
-async function readPasses(listing) {
-  if (!listing.some(e => e.type === 'file' && e.path === SAR_PASSES)) return [];
-  try {
-    return (await readRows(SAR_PASSES, SAR_PASS_COLUMNS)).map(p => ({
-      pass: String(p.pass), when: String(p.acq_time), slot: String(p.slot),
-      orbit: String(p.orbit_state), ids: String(p.scene_ids).split(','),
-      covered: Number(p.aoi_covered_frac), sea: Number(p.sea_median_dn),
-      strong: Number(p.n_strong) }));
-  } catch (e) {
-    console.error(e);
-    return [];
-  }
-}
-
-const day = p => p.when.slice(0, 10);
-// The same rule as sar_places.slot_of.
-const slotOf = when => when.slice(11, 15);
-const label = p => `${day(p)} ${p.when.slice(11, 16)} UTC`;
-
-const rowsOfPass = new Map();
-async function rowsFor(p) {
-  if (!rowsOfPass.has(p.pass)) {
-    const parts = await Promise.all(p.ids.map(id => readRows(`${SAR_DET}${id}.parquet`, SAR_COLUMNS)));
-    rowsOfPass.set(p.pass, parts.flat());
-  }
-  return rowsOfPass.get(p.pass);
-}
 
 function describePass(p, isLatest, passes, places, counts, recur) {
   const age = ago(p.when);

@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strait of Hormuz in 3D</title>
+<meta http-equiv="Content-Security-Policy" content="
+  default-src 'none';
+  script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net;
+  style-src 'self' 'unsafe-inline';
+  connect-src 'self' https://huggingface.co https://*.hf.co https://cdn.jsdelivr.net;
+  img-src 'self' data:;
+  base-uri 'none'; form-action 'none';">
+<meta name="description" content="Ship movements off Dubai with time drawn as height, and Sentinel-1 radar detections in the Strait of Hormuz, in 3D.">
+<style>
+  :root { --bg: #0f1419; --panel: #171e26; --line: #2a3642; --ink: #e6edf3; --dim: #93a4b5;
+    --accent: #4aa8ff; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  body { display: flex; flex-direction: column; min-height: 520px; }
+  header { padding: 8px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  h1 { display: inline; margin: 0 12px 0 0; font-size: 16px; font-weight: 600; }
+  a { color: var(--accent); }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
+  button { font: inherit; color: var(--ink); background: var(--bg); cursor: pointer;
+    border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; min-height: 34px; }
+  button[aria-pressed="true"].tab { border-color: var(--accent); background: #16304a; }
+  button:disabled { opacity: .5; cursor: default; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .slide { display: flex; align-items: flex-start; gap: 10px; margin-top: 6px; }
+  #play { min-width: 92px; }
+  .time { flex: 1; min-width: 0; }
+  .time input { display: block; width: 100%; height: 34px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+  /* Marks sit under the thumb's centre, which stops half a thumb from each end. */
+  .scale { position: relative; height: 22px; margin: -6px 8px 0; font-size: 11px; color: var(--dim); }
+  .scale span { position: absolute; top: 7px; transform: translateX(-50%); }
+  .scale i { position: absolute; top: 0; width: 2px; height: 6px; margin-left: -1px; background: var(--ink); }
+  #now { min-height: 1.5em; font-variant-numeric: tabular-nums; }
+  #now b { font-size: 17px; margin-right: 6px; }
+  #stage { position: relative; flex: 1; min-height: 300px; overflow: hidden; background: #0a1a27; }
+  #stage canvas { display: block; touch-action: none; }
+  #card, #key { position: absolute; background: #171e26e6; border: 1px solid var(--line);
+    border-radius: 6px; padding: 8px 10px; font-size: 12px; line-height: 1.6; pointer-events: none; }
+  #card { left: 10px; top: 10px; max-width: min(280px, 80%); }
+  #key { right: 10px; bottom: 10px; }
+  #key i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+  #trouble { position: absolute; inset: 0; margin: auto; height: fit-content; padding: 0 24px; text-align: center; }
+  footer { padding: 8px 16px; background: var(--panel); border-top: 1px solid var(--line);
+    color: var(--dim); font-size: 12px; }
+  footer p { margin: 0 0 4px; max-width: 120ch; }
+  footer strong { color: var(--ink); }
+  @media (max-width: 640px) { header { padding: 8px 12px; } #now { min-height: 3.6em; } #key { font-size: 11px; line-height: 1.45; padding: 6px 8px; } #stage { min-height: 58vh; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Strait of Hormuz in 3D</h1> <a href="./">Back to the map</a>
+  <div class="row" role="group" aria-label="What to show">
+    <button type="button" class="tab" id="tab-ships" aria-pressed="true">Ship movements (Mar–Apr 2026)</button>
+    <button type="button" class="tab" id="tab-radar" aria-pressed="false">Radar, last 30 days</button>
+    <button type="button" id="home">Reset the view</button>
+  </div>
+  <div class="slide">
+    <button type="button" id="play">▶ Play</button>
+    <div class="time"><input type="range" id="clock" min="0" value="0" step="any" aria-label="Date and time" disabled>
+      <div class="scale" id="scale" aria-hidden="true"></div></div>
+  </div>
+  <div id="now" >Loading…</div>
+</header>
+<div id="stage">
+  <div id="card" hidden></div>
+  <div id="key"></div>
+  <p id="trouble" hidden></p>
+</div>
+<footer>
+  <p id="note-ships">
+    <strong>Height is time.</strong> Each ship sits on the sea, and its past six hours rise above it:
+    a straight pillar is a ship that stayed put, a slanted line is one that moved.
+    <strong>History, not now</strong>: AIS from 14 March to 11 April 2026, off Dubai, hardly ever the strait.
+    One position per vessel per hour was kept; the movement between two of them is drawn, not observed.
+    A vessel that disappears was not heard, which is not the same as gone.
+  </p>
+  <p id="note-radar" hidden>
+    Each pillar is a bright object the size of a vessel in one Sentinel-1 radar image, 3 km or more from
+    shore: <strong>not a ship count</strong>. <strong>Height is its measured length</strong>, not how tall it is.
+    Orange ones recur in the same place: a structure or an anchorage, where the one shown may still be a ship.
+    A pass is one instant every day or two and sees part of the box; between passes the pillars
+    stay and fade, because nothing was observed then.
+  </p>
+  <p>Drag to turn, pinch or scroll to zoom, two fingers or right-drag to move, tap an object for details.
+  The land is drawn flat. Coastline: Natural Earth. AIS via aisstream.io. Radar: contains modified Copernicus
+  Sentinel data (2026); water mask ESA WorldCover 10m v200, CC BY 4.0.
+  <a href="https://github.com/yasumorishima/hormuz-ship-tracker/blob/master/docs/PIPELINE.md">How this is made</a>.</p>
+</footer>
+<script type="module" src="view3d.js"></script>
+</body>
+</html>

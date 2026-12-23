@@ -5,7 +5,7 @@ export const HOUR = 3600000;
 const TRAIL_HOURS = 3;
 // A straight line between two hourly positions that would need more than this
 // is a false position, not a voyage; the same limit as the speed filter.
-const MAX_KN = 40;
+export const MAX_KN = 40;
 // Where the archive's receivers heard ships: the water off Dubai.
 const VIEW = [[24.9, 54.5], [25.8, 55.7]];
 
@@ -48,7 +48,7 @@ export function dateMarks(scale, start, end, left) {
   }
 }
 
-const km = (a, b) => Math.hypot((a[1] - b[1]) * 110.95,
+export const km = (a, b) => Math.hypot((a[1] - b[1]) * 110.95,
   (a[2] - b[2]) * 111.32 * Math.cos(a[1] * Math.PI / 180));
 
 export function setupReplay({ map, esc, typeOf }) {

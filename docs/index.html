@@ -46,6 +46,8 @@
   .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
   .tabs button { font: inherit; color: var(--ink); background: var(--bg); cursor: pointer;
     border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; min-height: 34px; }
+  .tabs .tab { color: var(--ink); text-decoration: none; border: 1px solid var(--line);
+    border-radius: 6px; padding: 5px 10px; min-height: 34px; }
   .tabs button[aria-pressed="true"] { border-color: var(--accent); background: #16304a; }
   .slide { display: flex; align-items: center; gap: 10px; }
   .slide { align-items: flex-start; }
@@ -165,6 +167,7 @@
   <div class="tabs" role="group" aria-label="What to move through">
     <button type="button" id="tab-radar" aria-pressed="true">Radar, by date</button>
     <button type="button" id="tab-replay" aria-pressed="false">Ship movements, by hour (Mar–Apr 2026)</button>
+    <a class="tab" href="3d.html">See it in 3D</a>
   </div>
   <div id="history" hidden>
     <div class="slide">

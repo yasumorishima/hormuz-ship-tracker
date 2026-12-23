@@ -16,6 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 PAGE = ROOT / "docs" / "index.html"
 SCRIPT = ROOT / "docs" / "map.js"
+COMMON = ROOT / "docs" / "common.js"
 MASK = ROOT / "data" / "land_mask.geojson"
 MASK_COPY = ROOT / "docs" / "land_mask.geojson"
 
@@ -41,7 +42,9 @@ class LandMaskCopyTest(unittest.TestCase):
 class PageTest(unittest.TestCase):
     def setUp(self):
         self.html = PAGE.read_text(encoding="utf-8")
-        self.js = SCRIPT.read_text(encoding="utf-8")
+        # map.js and what it shares with the 3D view, as one text.
+        self.js = (SCRIPT.read_text(encoding="utf-8") + chr(10)
+                   + re.sub(r"^export ", "", COMMON.read_text(encoding="utf-8"), flags=re.M))
         self.both = self.html + chr(10) + self.js
 
     def test_the_sampling_caveat_is_on_the_page_itself(self):
@@ -242,6 +245,48 @@ class ReplayTest(unittest.TestCase):
 
     def test_vessel_names_are_escaped(self):
         for expr in ("esc(name ||", "esc(val)", "esc(text)"):
+            self.assertIn(expr, self.js)
+
+
+class View3dTest(unittest.TestCase):
+    def setUp(self):
+        self.raw = (ROOT / "docs" / "3d.html").read_text(encoding="utf-8")
+        self.html = " ".join(self.raw.split())
+        self.js = (ROOT / "docs" / "view3d.js").read_text(encoding="utf-8")
+
+    def test_the_page_says_what_height_means_and_what_is_not_observed(self):
+        for phrase in ("Height is time.", "History, not now", "hardly ever the strait",
+                       "is drawn, not observed", "not the same as gone",
+                       "not a ship count", "Height is its measured length",
+                       "may still be a ship", "nothing was observed then",
+                       "The land is drawn flat"):
+            self.assertIn(phrase, self.html)
+
+    def test_it_shares_the_radar_rules_with_the_map(self):
+        """A second copy of the thresholds would drift."""
+        self.assertNotRegex(self.js, r"const SAR_\w+ =")
+        for name in ("SAR_MIN_SHORE_KM", "SAR_MIN_SNR", "nearestPlace"):
+            self.assertIn(name, self.js)
+
+    def test_the_policy_is_as_strict_as_the_map(self):
+        policy = " ".join(re.search(
+            r'http-equiv="Content-Security-Policy"\s+content="([^"]*)"', self.raw).group(1).split())
+        script = [d for d in policy.split(";") if d.strip().startswith("script-src")][0]
+        self.assertNotIn("'unsafe-inline'", script)
+        self.assertNotIn("'unsafe-eval'", script)
+        self.assertIn("default-src 'none'", policy)
+
+    def test_three_is_served_from_here_with_its_licence(self):
+        name = re.search(r"from './(vendor/three-[0-9.]+\.js)'", self.js).group(1)
+        head = (ROOT / "docs" / name).read_text(encoding="utf-8")[:400]
+        self.assertIn("MIT License", head)
+
+    def test_the_map_links_to_it_and_back(self):
+        self.assertIn('href="3d.html"', PAGE.read_text(encoding="utf-8"))
+        self.assertIn('href="./"', self.raw)
+
+    def test_outside_values_are_escaped(self):
+        for expr in ("esc(info.name)", "esc(k)", "esc(v)", "esc(label(p))"):
             self.assertIn(expr, self.js)
 
 
