@@ -21,7 +21,7 @@ HF dataset `yasumorishima/hormuz-ais` に積んで、GitHub Pages の地図（`d
 - **秘密情報は使わない**。`HF_TOKEN` と aisstream のキーは Actions の secrets にだけある。SAR 側は匿名で取れるので、
   smoke も検証も秘密なしで回す（**本番キーをバグ探しに使わない**）。
 - 依存：`pip install -r requirements-test.txt`（SAR の依存も含む・`websockets==15.0.1` と `shapely==2.0.7` は固定のまま緩めない）。
-  検査は `tests.yml` と同じ `unittest.defaultTestLoader.discover("tests")`（12-23 時点で 203 件・skip 1 件でも赤扱い）＋ `python scripts/sar_smoke.py`（実シーン 1 枚）。
+  検査は `tests.yml` と同じ `unittest.defaultTestLoader.discover("tests")`（12-23 時点で 207 件・skip 1 件でも赤扱い）＋ `python scripts/sar_smoke.py`（実シーン 1 枚）。
   **検出器を触る PR は `python scripts/sar_diff.py --stored --scenes 4`（差 0 件が条件）と、変更の A/B 差分（予想を先に書く）を付ける**（`docs/sar_diff.md`）。
   `scripts/generate_sar_water_mask.py` はピーク約 4.4GB（コンテナなら回せる。RPi5 では回せなかった）。
 
@@ -126,6 +126,7 @@ HF dataset `yasumorishima/hormuz-ais` に積んで、GitHub Pages の地図（`d
    ドバイ沖で海峡はほぼ無い・偽位置 25.5516N 55.3814E から 300m 以内は除く）。過去の AIS と今日のデータは同時に描かない。
    （12-23 追加）**3D**：`docs/3d.html`＋`docs/view3d.js`。船は「高さ＝時間」（過去 6 時間が上に伸びる）、レーダーは「高さ＝測った長さ」。
    しきい値・読み方は `docs/common.js` を 2D と共有。three.js は `docs/vendor/` に同梱（esbuild で束ねた 0.170.0）。headless は `--use-angle=swiftshader` で描ける。
+   **ライト／ダーク**（12-23）：`docs/theme.js`（head で先に読む・選択は localStorage・未選択なら端末の設定）。JS の色はダークの値で書き、`common.js` の `tone()` がライトの色に変える＝新しい色は `ON_LIGHT` にも足す（テストで固定）。
    **荒れた海で数が減る**（sea_median_dn との順位相関 −0.28〜−0.72・4 スロット全部負・67 パス）＝減少を「船が減った」と言わない。
    **14:1x の減少は調べた**（12-22・計画を先に commit・`docs/sar_trend.md`・`scripts/sar_trend.py`／`sar_trend_year.py`）：
    −11%/30 日（95% −15〜−7）。海の荒れでは説明できず、6 つの 0.3° セルに集中（他は −4%・区間は 0 を含む）、選定に使っていない他 3 スロットでも同じセルが減る。

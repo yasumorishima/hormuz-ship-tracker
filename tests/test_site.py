@@ -290,5 +290,55 @@ class View3dTest(unittest.TestCase):
             self.assertIn(expr, self.js)
 
 
+class ThemeTest(unittest.TestCase):
+    PAGES = ("index.html", "3d.html")
+
+    def text(self, name):
+        return (ROOT / "docs" / name).read_text(encoding="utf-8")
+
+    def test_both_pages_can_switch_and_set_the_theme_before_painting(self):
+        for name in self.PAGES:
+            html = self.text(name)
+            self.assertIn('id="theme"', html)
+            self.assertLess(html.index('<script src="theme.js">'), html.index("<style>"))
+
+    def test_every_colour_a_script_asks_for_has_a_light_one(self):
+        """A missing entry would be drawn as `undefined`, which is black."""
+        table = re.search(r"const ON_LIGHT = \{(.*?)\n\};", self.text("common.js"), re.S).group(1)
+        have = set(re.findall(r"'(#\w{6})':", table))
+        asked = set()
+        for name in ("common.js", "map.js", "replay.js", "view3d.js"):
+            js = self.text(name)
+            asked |= set(re.findall(r"tone\('(#\w{6})'\)", js))
+            asked |= set(re.findall(r"const SEA = '(#\w{6})'", js))
+        self.assertGreater(len(asked), 12)
+        self.assertEqual(asked - have, set())
+
+    def test_the_light_page_redefines_every_colour_variable(self):
+        for name in self.PAGES:
+            css = self.text(name)
+            dark = re.search(r":root \{(.*?)\}", css, re.S).group(1)
+            light = re.search(r':root\[data-theme="light"\] \{(.*?)\}', css, re.S).group(1)
+            names = lambda block: set(re.findall(r"--([a-z-]+):", block))
+            self.assertLessEqual(names(dark), names(light), name)
+
+    def test_text_is_readable_in_both(self):
+        def lum(h):
+            c = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+            c = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+            return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+
+        def contrast(a, b):
+            hi, lo = sorted((lum(a), lum(b)), reverse=True)
+            return (hi + 0.05) / (lo + 0.05)
+
+        for name in self.PAGES:
+            for block in re.findall(r":root(?:\[data-theme=\"light\"\])? \{(.*?)\}", self.text(name), re.S):
+                v = dict(re.findall(r"--([a-z-]+): (#\w{6})\b", block))
+                for fg, bg in (("ink", "bg"), ("ink", "panel"), ("dim", "panel"),
+                               ("accent", "panel"), ("note-ink", "note"), ("ink", "on")):
+                    self.assertGreaterEqual(contrast(v[fg], v[bg]), 4.5, f"{name}: {fg} on {bg}")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
