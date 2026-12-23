@@ -319,6 +319,13 @@ slider plays the 2026-03/04 archive from `docs/replay.json`
 position per vessel per hour, without speeds of 40 kn and more and without the
 false fix at 25.5516 N 55.3814 E. It is never drawn together with today's data.
 
+`docs/3d.html` shows the same two in 3D, with the same thresholds (`common.js`
+is shared). For the ships, height is time: the past six hours stand above each
+one, so a ship that stayed put is a pillar and one that moved is a slanted
+line. For the radar, height is the measured length. Movement between two hourly
+positions is drawn, not observed. three.js is served from `docs/vendor/`, so no
+second CDN has to stay up.
+
 The fall in the 14:1x slot was followed up the same day (`docs/sar_trend.md`):
 neither the sea nor the season explains it, and it sits in a few places.
 
