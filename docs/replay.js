@@ -1,6 +1,8 @@
 // Moving through time: a play button, and the hour-by-hour replay of the
 // 2026-03/04 AIS archive (docs/replay.json, scripts/build_replay.py).
 
+import { isLight } from './common.js';
+
 export const HOUR = 3600000;
 const TRAIL_HOURS = 3;
 // A straight line between two hourly positions that would need more than this
@@ -93,7 +95,7 @@ export function setupReplay({ map, esc, typeOf }) {
       const dl = [['Type', t.name], ['Speed', `${r[3].toFixed(1)} kn`],
         ['Flag', flag || 'unrecognised prefix'], ['MMSI', mmsi], ['Heard', text]]
         .map(([k, val]) => `<dt>${k}</dt><dd>${esc(val)}</dd>`).join('');
-      L.circleMarker([r[1], r[2]], { radius: 5, color: '#0a1a27', weight: 1,
+      L.circleMarker([r[1], r[2]], { radius: 5, color: isLight() ? '#ffffff' : '#0a1a27', weight: 1,
         fillColor: t.colour, fillOpacity: 0.95 })
         .bindPopup(`<strong>${esc(name || 'Unnamed')}</strong><dl>${dl}</dl>`).addTo(layer);
     }
@@ -144,6 +146,7 @@ export function setupReplay({ map, esc, typeOf }) {
       opened = true;
       draw();
     },
+    redraw() { if (data && shown) draw(); },
     close() { shown = false; play.stop(); layer.remove(); },
   };
 }

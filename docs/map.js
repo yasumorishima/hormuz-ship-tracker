@@ -1,6 +1,6 @@
 import {
   REPO, TREE, TYPES, typeOf, esc, listAll, SAR_MIN_SHORE_KM, SAR_MIN_SNR, SAR_SCENES,
-  SAR_RECUR_COLOUR, PLAY_HOURS, SAR_BOX, SAR_SCENE_COLUMNS, readRows, nearestPlace,
+  recurColour, tone, PLAY_HOURS, SAR_BOX, SAR_SCENE_COLUMNS, readRows, nearestPlace,
   readPlaces, readPasses, rowsFor, day, slotOf, label,
 } from './common.js';
 import { HOUR, dateMarks, player, setupReplay } from './replay.js';
@@ -28,13 +28,14 @@ map.getPane('land').style.zIndex = 250;
 // served from this site, nothing to expire.
 fetch('land_mask.geojson')
   .then(r => r.json())
-  .then(gj => L.geoJSON(gj, {
-    pane: 'land',
-    style: { color: '#5b7a99', weight: 1, fillColor: '#222c38', fillOpacity: 1 },
-  }).addTo(map))
+  .then(gj => {
+    const style = () => ({ color: tone('#5b7a99'), weight: 1, fillColor: tone('#222c38'), fillOpacity: 1 });
+    const land = L.geoJSON(gj, { pane: 'land', style }).addTo(map);
+    document.addEventListener('themechange', () => land.setStyle(style()));
+  })
   .catch(e => console.error('land mask did not load', e));
 
-L.rectangle(BBOX, { color: '#4aa8ff', weight: 1, dashArray: '5 5', fill: false })
+const area = L.rectangle(BBOX, { color: tone('#4aa8ff'), weight: 1, dashArray: '5 5', fill: false })
   .addTo(map).bindTooltip('Collection area');
 
 /** Newest file worth drawing, and an honest label for it. */
@@ -90,10 +91,12 @@ const KIND = {
 // Never both: two dates on one map would read as one moment.
 let mode = 'radar';
 let liveLayer = null;
+let liveVessels = [];
 
 function draw(vessels) {
   const layer = L.layerGroup();
   liveLayer = layer;
+  liveVessels = vessels;
   if (mode === 'radar') layer.addTo(map);
   for (const v of vessels) {
     const t = typeOf(v.ship_type);
@@ -206,13 +209,13 @@ async function newestSeenPass(entries, tries = 6) {
 
 const SAR_BANDS = [
   { name: `Radar, ${SAR_MIN_SHORE_KM} km or more from shore, SNR over ${SAR_MIN_SNR}`, on: true,
-    test: (d, snr) => d >= SAR_MIN_SHORE_KM && snr > SAR_MIN_SNR, colour: '#f2f5f8' },
+    test: (d, snr) => d >= SAR_MIN_SHORE_KM && snr > SAR_MIN_SNR, get colour() { return tone('#f2f5f8'); } },
   { name: `Radar, ${SAR_MIN_SHORE_KM} km or more from shore, weak (mostly unconfirmed)`, on: false,
-    test: (d, snr) => d >= SAR_MIN_SHORE_KM && !(snr > SAR_MIN_SNR), colour: '#7f93a8' },
+    test: (d, snr) => d >= SAR_MIN_SHORE_KM && !(snr > SAR_MIN_SNR), get colour() { return tone('#7f93a8'); } },
   { name: `Radar, 1–${SAR_MIN_SHORE_KM} km from shore`, on: false,
-    test: d => d >= 1 && d < SAR_MIN_SHORE_KM, colour: '#c9b27c' },
+    test: d => d >= 1 && d < SAR_MIN_SHORE_KM, get colour() { return tone('#c9b27c'); } },
   { name: 'Radar, within 1 km of shore (mixed with terrain)', on: false,
-    test: d => d < 1, colour: '#9a7b52' },
+    test: d => d < 1, get colour() { return tone('#9a7b52'); } },
 ];
 
 // What is on the map now, and which layers the reader has switched on; both
@@ -266,7 +269,7 @@ function drawSar(rows, places) {
       : '<strong>Radar detection</strong> — a bright object of vessel size, '
         + 'not an identified ship';
     L.circleMarker([r.latitude, r.longitude], {
-      radius: 3, color: place ? SAR_RECUR_COLOUR : SAR_BANDS[i].colour, weight: 1.5, fill: false,
+      radius: 3, color: place ? recurColour() : SAR_BANDS[i].colour, weight: 1.5, fill: false,
     }).bindPopup(`${head}<dl>${dl}</dl>`).addTo(place ? recurLayer : layers[i]);
     if (place) recur += 1; else counts[i] += 1;
   }
@@ -275,7 +278,7 @@ function drawSar(rows, places) {
     overlays[`<span style="color:${b.colour}">&#9675;</span> ${b.name} (${counts[i]})`] = layers[i];
     if (sarShown.on[i]) layers[i].addTo(map);
     if (i === 0 && places) {
-      overlays[`<span style="color:${SAR_RECUR_COLOUR}">&#9675;</span> Radar, strong, recurs `
+      overlays[`<span style="color:${recurColour()}">&#9675;</span> Radar, strong, recurs `
         + `in the same place: structure or anchorage (${recur})`] = recurLayer;
       if (sarShown.recurOn) recurLayer.addTo(map);
     }
@@ -581,6 +584,7 @@ async function loadSar(listing) {
   return {
     hide() { play?.stop(); asked += 1; clearSar(); },
     show() { return show(current); },
+    repaint() { if (sarShown.control) return show(current); },  // else one is on its way
   };
 }
 
@@ -609,6 +613,12 @@ function setMode(next) {
   }
   map.invalidateSize();
 }
+document.addEventListener('themechange', () => {
+  area.setStyle({ color: tone('#4aa8ff') });
+  if (liveLayer) { liveLayer.remove(); draw(liveVessels); }
+  if (legend.getContainer?.()) { legend.remove(); legend.addTo(map); }
+  if (mode === 'replay') replay.redraw(); else radar?.repaint();
+});
 document.getElementById('tab-radar').addEventListener('click', () => setMode('radar'));
 document.getElementById('tab-replay').addEventListener('click', () => setMode('replay'));
 

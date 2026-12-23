@@ -3,8 +3,8 @@
 // the rules for what is shown come from common.js, the same as the 2D map.
 
 import * as THREE from './vendor/three-0.170.0.js';
-import { SAR_BOX, SAR_MIN_SHORE_KM, SAR_MIN_SNR, SAR_RECUR_COLOUR, TREE, TYPES, esc, label,
-  listAll, nearestPlace, readPasses, readPlaces, rowsFor, typeOf } from './common.js';
+import { SAR_BOX, SAR_MIN_SHORE_KM, SAR_MIN_SNR, TREE, TYPES, esc, label,
+  listAll, nearestPlace, readPasses, readPlaces, recurColour, rowsFor, tone, typeOf } from './common.js';
 import { HOUR, MAX_KN, dateMarks, km } from './replay.js';
 
 const $ = id => document.getElementById(id);
@@ -41,10 +41,14 @@ stage.prepend(renderer.domElement);
 renderer.domElement.setAttribute('role', 'img');
 renderer.domElement.setAttribute('aria-label', '3D view; the line above it says what is shown');
 
+// Everything whose colour is not redrawn with the data: [colour, dark value].
+const painted = [];
+const themed = (thing, dark) => { painted.push([thing.color, dark]); return thing; };
 const SEA = '#0a1a27';
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(SEA);
-scene.fog = new THREE.Fog(SEA, 350, 900);
+scene.background = new THREE.Color(tone(SEA));
+scene.fog = themed(new THREE.Fog(tone(SEA), 350, 900), SEA);
+painted.push([scene.background, SEA]);
 const camera = new THREE.PerspectiveCamera(42, 1, 1, 2000);
 const controls = new THREE.OrbitControls(camera, renderer.domElement);
 controls.maxPolarAngle = Math.PI * 0.47;       // never from under the sea
@@ -71,8 +75,8 @@ new ResizeObserver(resize).observe(stage);
 
 async function drawLand() {
   const gj = await (await fetch('land_mask.geojson')).json();
-  const material = new THREE.MeshLambertMaterial({ color: '#34414f' });
-  const edge = new THREE.LineBasicMaterial({ color: '#7f9dba' });
+  const material = themed(new THREE.MeshLambertMaterial({ color: tone('#34414f') }), '#34414f');
+  const edge = themed(new THREE.LineBasicMaterial({ color: tone('#7f9dba') }), '#7f9dba');
   const ring = r => r.map(([lon, lat]) => new THREE.Vector2(X(lon), -Z(lat)));
   for (const f of gj.features) {
     const polygons = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
@@ -103,11 +107,19 @@ for (const [name, lat, lon] of [['Dubai', 25.13, 55.42], ['Jebel Ali', 24.9, 55.
   const c = document.createElement('canvas');
   c.width = 512; c.height = 96;
   const g = c.getContext('2d');
-  g.font = '600 52px system-ui, sans-serif';
-  g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.lineWidth = 10; g.strokeStyle = SEA; g.strokeText(name, 256, 48);
-  g.fillStyle = '#c4d2df'; g.fillText(name, 256, 48);
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c),
+  const texture = new THREE.CanvasTexture(c);
+  texture.colorSpace = 'srgb';
+  const write = () => {
+    g.clearRect(0, 0, c.width, c.height);
+    g.font = '600 52px system-ui, sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.lineWidth = 10; g.strokeStyle = tone(SEA); g.strokeText(name, 256, 48);
+    g.fillStyle = tone('#c4d2df'); g.fillText(name, 256, 48);
+    texture.needsUpdate = true;
+  };
+  write();
+  document.addEventListener('themechange', write);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture,
     depthTest: false, sizeAttenuation: false, transparent: true }));
   s.scale.set(0.24, 0.045, 1);
   s.position.set(X(lon), 1.5, Z(lat));
@@ -232,14 +244,14 @@ radar.add(pillars);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(
     at.slice(1).flatMap((p, i) => [...at[i], ...p]), 3));
-  radar.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#4aa8ff' })));
+  radar.add(new THREE.LineSegments(g, themed(new THREE.LineBasicMaterial({ color: tone('#4aa8ff') }), '#4aa8ff')));
 }
 
 const radarView = {
   group: radar, note: 'note-radar', at: 0, shown: null, drawn: null,
   eye: [X(56.5), 140, Z(24.55)], look: [X(56.5), 0, Z(26.25)],
-  key: () => '<i style="background:#f2f5f8"></i>Radar detection<br>'
-    + `<i style="background:${SAR_RECUR_COLOUR}"></i>Recurs in the same place`,
+  key: () => `<i style="background:${tone('#f2f5f8')}"></i>Radar detection<br>`
+    + `<i style="background:${recurColour()}"></i>Recurs in the same place`,
   async load() {
     const listing = await listAll(TREE);
     [this.passes, this.places] = await Promise.all([readPasses(listing), readPlaces(listing)]);
@@ -280,7 +292,7 @@ const radarView = {
         quat.identity();
         pos.set(X(r.longitude), tall / 2, Z(r.latitude));
         size.set(1, tall, 1);
-        put(pillars, place ? SAR_RECUR_COLOUR : '#f2f5f8', {
+        put(pillars, place ? recurColour() : tone('#f2f5f8'), {
           name: place ? 'Recurs in the same place: a structure or an anchorage; may still be a ship'
             : 'Radar detection: a bright object of vessel size, not an identified ship',
           rows: [['Length', `about ${Math.round(metres)} m`], ['SNR', Number(r.snr).toFixed(1)],
@@ -422,6 +434,14 @@ renderer.setAnimationLoop(t => {
   }
   lastFrame = t;
   if (dirty) { dirty = false; renderer.render(scene, camera); }
+});
+
+document.addEventListener('themechange', () => {
+  for (const [colour, dark] of painted) colour.set(tone(dark));
+  $('key').innerHTML = view.key();
+  radarView.shown = null;               // its pillars carry the old colours
+  if (!bar.disabled) view.draw();
+  dirty = true;
 });
 
 scene.add(ships, radar);

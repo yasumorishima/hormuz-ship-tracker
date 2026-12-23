@@ -10,13 +10,26 @@ export const REPO = 'yasumorishima/hormuz-ais';
 export const TREE = `https://huggingface.co/api/datasets/${REPO}/tree/main?recursive=true`;
 export const FILE = p => `https://huggingface.co/datasets/${REPO}/resolve/main/${p}`;
 
+// Colours are written as on the dark page; this is what each becomes on the
+// light one. Asked for at every draw, because the reader can switch.
+const ON_LIGHT = {
+  '#ff6b6b': '#cf2e2e', '#4aa8ff': '#1565c0', '#9b7bff': '#6a3fd1', '#4ade80': '#157a3c',
+  '#ffd166': '#a06a00', '#8fa3b6': '#5a6b7b',                       // vessel types
+  '#f2f5f8': '#14202b', '#7f93a8': '#5f7488', '#c9b27c': '#8a6d1f', '#9a7b52': '#7a5a30',
+  '#e9a23b': '#c25700',                                             // radar
+  '#0a1a27': '#d3e4f1', '#222c38': '#f3efe5', '#5b7a99': '#7c93a8', // sea, land, coast
+  '#34414f': '#f3ecdc', '#7f9dba': '#7c93a8', '#c4d2df': '#22313f', // the same in 3D
+};
+export const isLight = () => document.documentElement.dataset.theme === 'light';
+export const tone = dark => (isLight() ? ON_LIGHT[dark] : dark);
+
 export const TYPES = [
-  { name: 'Tanker',    colour: '#ff6b6b', test: t => t >= 80 && t <= 89 },
-  { name: 'Cargo',     colour: '#4aa8ff', test: t => t >= 70 && t <= 79 },
-  { name: 'Tug / pilot', colour: '#9b7bff', test: t => t >= 50 && t <= 59 },
-  { name: 'Passenger', colour: '#4ade80', test: t => t >= 60 && t <= 69 },
-  { name: 'Fishing',   colour: '#ffd166', test: t => t === 30 },
-  { name: 'Other / unknown', colour: '#8fa3b6', test: () => true },
+  { name: 'Tanker',    get colour() { return tone('#ff6b6b'); }, test: t => t >= 80 && t <= 89 },
+  { name: 'Cargo',     get colour() { return tone('#4aa8ff'); }, test: t => t >= 70 && t <= 79 },
+  { name: 'Tug / pilot', get colour() { return tone('#9b7bff'); }, test: t => t >= 50 && t <= 59 },
+  { name: 'Passenger', get colour() { return tone('#4ade80'); }, test: t => t >= 60 && t <= 69 },
+  { name: 'Fishing',   get colour() { return tone('#ffd166'); }, test: t => t === 30 },
+  { name: 'Other / unknown', get colour() { return tone('#8fa3b6'); }, test: () => true },
 ];
 export const typeOf = t => TYPES.find(x => x.test(Number(t)));
 
@@ -68,7 +81,7 @@ export const SAR_SCENES = 'sar/scenes/v1/';
 // sar_places by tests/test_site.py.
 export const SAR_PLACES = 'sar/places/v1/places.parquet';
 export const SAR_RECUR_M = 100;
-export const SAR_RECUR_COLOUR = '#e9a23b';
+export const recurColour = () => tone('#e9a23b');
 // One row per pass (src/sar_places.py build_passes), for looking back. Counts
 // are compared within a `slot` only: passes of one slot follow the same track
 // and see the same water to within 1%, while the four slots see 30% to 96% of
