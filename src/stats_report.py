@@ -13,19 +13,11 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
+from ship_types import SHIP_TYPE_RANGES
+
 DB_PATH = os.environ.get("AIS_DB_PATH", "/app/data/ais.db")
 OUTPUT_PATH = "/repo/docs/STATS.md"
 
-SHIP_TYPE_RANGES = {
-    range(20, 30): "WIG",
-    range(30, 36): "Fish/Tow",
-    range(36, 40): "Military",
-    range(40, 50): "HSC",
-    range(60, 70): "Passenger",
-    range(70, 80): "Cargo",
-    range(80, 90): "Tanker",
-    range(90, 100): "Other",
-}
 
 FLAG_NAMES = {
     "PA": "Panama", "AE": "UAE", "MH": "Marshall Is.", "LR": "Liberia",
@@ -88,8 +80,7 @@ def generate_stats(db_path=DB_PATH, output_path=OUTPUT_PATH):
 
     # ── Transits (only present when the analytics engine has run) ──
     transits_daily = []
-    total_transits = 0
-    strait_transits = 0
+    total_transits = strait_transits = "not computed"   # not zero: nobody looked
     try:
         transits_daily = conn.execute("""
             SELECT DATE(crossed_at) as day, gate_name, direction, COUNT(*) as cnt
@@ -159,7 +150,7 @@ def generate_stats(db_path=DB_PATH, output_path=OUTPUT_PATH):
     lines.append(f"| Clean positions | {clean:,} ({clean * 100 // total}%) |")
     lines.append(f"| Anomalous positions | {anomaly:,} ({anomaly * 100 // total}%) |")
     lines.append(f"| Unique vessels | {ships} |")
-    lines.append(f"| Avg positions/day | {total / days:,.0f} |")
+    lines.append(f"| Avg positions per day with data | {total / max(len(daily), 1):,.0f} |")
     lines.append(f"| Strait of Hormuz transits | {strait_transits} |")
     lines.append(f"| Total gate crossings | {total_transits} |")
     lines.append("")
@@ -195,7 +186,8 @@ def generate_stats(db_path=DB_PATH, output_path=OUTPUT_PATH):
         for day, gate, direction, cnt in transits_daily:
             lines.append(f"| {day} | {gate} | {direction} | {cnt} |")
     else:
-        lines.append("No transit events recorded yet.")
+        lines.append("Not computed: the hosted pipeline does not look for crossings."
+                     if total_transits == "not computed" else "No transit events recorded yet.")
     lines.append("")
 
     # Flags

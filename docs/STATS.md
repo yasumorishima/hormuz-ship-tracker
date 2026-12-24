@@ -1,6 +1,6 @@
 # Collection Statistics
 
-*Auto-updated: 2026-12-24 18:42 UTC*
+*Auto-updated: 2026-12-24 21:49 UTC*
 
 ## Overview
 
@@ -11,9 +11,9 @@
 | Clean positions | 28 (100%) |
 | Anomalous positions | 0 (0%) |
 | Unique vessels | 8 |
-| Avg positions/day | 149 |
-| Strait of Hormuz transits | 0 |
-| Total gate crossings | 0 |
+| Avg positions per day with data | 14 |
+| Strait of Hormuz transits | not computed |
+| Total gate crossings | not computed |
 
 ## Daily Breakdown
 
@@ -33,7 +33,7 @@ Average positions per hour across all days (clean data only):
 
 ## Gate Crossings by Day
 
-No transit events recorded yet.
+Not computed: the hosted pipeline does not look for crossings.
 
 ## Top Flag States
 
@@ -47,15 +47,15 @@ No transit events recorded yet.
 
 | Type | Vessels |
 |---|---:|
-| Military | 3 |
+| Sail/Pleasure | 3 |
 
 ## Most Tracked Vessels
 
 | Ship Name | Flag | Type | Positions | First Seen | Last Seen |
 |---|---|---|---:|---|---|
-| LUCIEN | VC | Military | 9 | 2026-12-22 | 2026-12-23 |
-| AK ROYALTY | -- | Military | 8 | 2026-12-22 | 2026-12-22 |
-| MOONLIGHT | MH | Military | 4 | 2026-12-22 | 2026-12-23 |
+| LUCIEN | VC | Sail/Pleasure | 9 | 2026-12-22 | 2026-12-23 |
+| AK ROYALTY | -- | Sail/Pleasure | 8 | 2026-12-22 | 2026-12-22 |
+| MOONLIGHT | MH | Sail/Pleasure | 4 | 2026-12-22 | 2026-12-23 |
 | LLANDDWYN ISLAND | -- | Unknown | 3 | 2026-12-22 | 2026-12-22 |
 | MCS ROSIE 2 | -- | Unknown | 1 | 2026-12-23 | 2026-12-23 |
 | THUNDER | -- | Unknown | 1 | 2026-12-23 | 2026-12-23 |
