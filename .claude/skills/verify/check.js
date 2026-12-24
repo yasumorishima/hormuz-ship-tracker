@@ -1,0 +1,179 @@
+// Drive the real pages in headless Chromium on the real published data, and
+// say pass or fail. Usage: node check.js <docs> <work from setup.sh> <out>
+// Exit code 0 only if every line is "ok". Screenshots go to <out>.
+const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), http = require('http');
+const [, , docs, work, out] = process.argv;
+if (!out) { console.error('usage: node check.js <docs> <work> <out>'); process.exit(2); }
+fs.mkdirSync(out, { recursive: true });
+const read = f => JSON.parse(fs.readFileSync(f));
+const truth = read(work + '/truth.json'), listing = read(work + '/listing.json');
+const hours = read(docs + '/replay.json').hours;
+let failed = 0, ran = 0;
+const ok = (name, good, detail = '') => {
+  ran++; if (!good) failed++;
+  console.log(`${good ? 'ok  ' : 'FAIL'} ${name}${good ? '' : '  ' + JSON.stringify(detail)}`);
+};
+const DESK = { width: 1280, height: 860 }, PHONE = { width: 390, height: 844 };
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.geojson': 'application/json' };
+
+const server = http.createServer((q, r) => {
+  const f = path.join(docs, q.url === '/' ? 'index.html' : q.url.split('?')[0]);
+  if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); }
+  r.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream' }); r.end(fs.readFileSync(f));
+});
+
+async function serveOutside(route) {
+  const q = route.request(), u = q.url();
+  const headers = { 'access-control-allow-origin': '*', 'access-control-expose-headers': '*' };
+  const lib = (f, contentType) => route.fulfill({ path: `${work}/lib/${f}`, headers, contentType });
+  if (u.includes('unpkg.com/leaflet')) return lib('node_modules/leaflet/dist/' + path.basename(u), u.endsWith('css') ? 'text/css' : 'text/javascript');
+  if (u.includes('/hyparquet-compressors@')) return lib('hyparquet-compressors.js', 'text/javascript');
+  if (u.includes('/hyparquet@')) return lib('hyparquet.js', 'text/javascript');
+  if (u.includes('/tree/')) return route.fulfill({ headers, json: listing });
+  const f = `${work}/hub/${u.split('/resolve/main/')[1]}`;
+  if (!fs.existsSync(f)) return route.fulfill({ status: 404, headers, body: '' });
+  const buf = fs.readFileSync(f), range = (q.headers().range || '').match(/(\d+)-(\d*)/);
+  if (q.method() === 'HEAD') return route.fulfill({ headers: { ...headers, 'content-length': '' + buf.length, 'accept-ranges': 'bytes' }, body: buf });
+  if (!range) return route.fulfill({ headers, body: buf });
+  const a = +range[1], z = range[2] ? +range[2] : buf.length - 1;
+  return route.fulfill({ status: 206, headers: { ...headers, 'content-range': `bytes ${a}-${z}/${buf.length}` }, body: buf.subarray(a, z + 1) });
+}
+
+let browser, base;
+const wait = (p, ms) => p.waitForTimeout(ms);
+const text = (p, s) => p.textContent(s);
+const slide = (p, id, v) => p.evaluate(([id, v]) => {
+  const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true }));
+}, [id, v]);
+const theme = p => p.evaluate(() => document.documentElement.dataset.theme);
+const shot = (p, name) => p.screenshot({ path: `${out}/${name}.png` });
+
+/** One view: its own browser context, and every console error counts. */
+async function view(name, viewport, colorScheme, page, drive) {
+  const context = await browser.newContext({ viewport, colorScheme, hasTouch: viewport.width < 500 });
+  const errors = [];
+  context.on('page', p => {
+    p.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    p.on('pageerror', e => errors.push(e.message));
+  });
+  await context.route(/^https:/, serveOutside);
+  const open = async page => {
+    const p = await context.newPage(); await p.goto(base + page);
+    await p.waitForFunction(() => {
+      const a = document.getElementById('now'), b = document.getElementById('sar-status');
+      return a ? /heard|nothing/.test(a.textContent) : /Radar:.*pass,/.test(b.textContent);
+    }, null, { timeout: 40000 });
+    return p;
+  };
+  try {
+    const p = await open(page);
+    await drive(p, (what, good, detail) => ok(`${name}: ${what}`, good, detail), open);
+    ok(`${name}: no sideways scroll`, await p.evaluate(() => document.documentElement.scrollWidth) <= viewport.width);
+  } catch (e) { ok(`${name}: ran to the end`, false, e.message.slice(0, 400)); }
+  ok(`${name}: no console errors`, !errors.length, errors);
+  await context.close();
+}
+
+const passAt = t => truth.filter(x => x.at <= t).pop();
+
+async function mapRadar(p, check) {
+  await p.selectOption('#period', '0'); await wait(p, 500);
+  const max = +await p.getAttribute('#clock', 'max'), bad = []; let n = 0;
+  for (let h = 0; h <= max && bad.length < 3; h += 31, n++) {
+    await slide(p, 'clock', h);
+    const now = await text(p, '#pass-now'), want = passAt(now.slice(0, 16));
+    try {
+      await p.waitForFunction(d => {
+        const t = document.getElementById('sar-status').textContent; return t.includes(d) && !t.includes('reading');
+      }, want.at, { timeout: 9000 });
+      const got = await p.evaluate(() => [...document.querySelectorAll('.leaflet-control-layers-overlays label')]
+        .map(l => l.textContent).filter(t => /strong|SNR over/.test(t))
+        .reduce((s, t) => s + +t.match(/\((\d+)\)\s*$/)[1], 0));
+      if (got !== want.n || !now.includes(want.at)) bad.push([now.slice(0, 16), want, got]);
+    } catch (e) { bad.push([now.slice(0, 16), want, 'timeout']); }
+  }
+  check(`counts equal the detections at ${n} times`, !bad.length && n > 20, bad);
+  await p.selectOption('#period', '30'); await slide(p, 'clock', 100); await wait(p, 500);
+  const from = await text(p, '#pass-now');
+  await p.click('#play'); await wait(p, 1500); await p.click('#play');
+  const at = await text(p, '#pass-now'); await wait(p, 700);
+  check('play moves the clock', at.slice(0, 16) > from.slice(0, 16), [from, at]);
+  check('pause holds it', at === await text(p, '#pass-now'));
+  await shot(p, 'map-radar-dark');
+}
+
+async function mapReplay(p, check) {
+  await p.click('#tab-replay'); await wait(p, 800);
+  const bad = []; let n = 0;
+  for (let k = 0; k < hours.length; k += 5, n++) {
+    await slide(p, 'hours', k);
+    const m = (await text(p, '#replay-now')).match(/UTC (\d+)/);
+    if ((m ? +m[1] : 0) !== hours[k].length) bad.push([k, hours[k].length, m && m[1]]);
+  }
+  check(`vessel counts equal the file at ${n} hours`, n > 100 && !bad.length, bad);
+  await slide(p, 'hours', 63); await wait(p, 400);
+  await p.click('#theme'); await wait(p, 400);
+  check('switching theme keeps the hour', (await text(p, '#replay-now')).includes('2026-03-16 15:00'));
+  await shot(p, 'map-replay-dark');
+}
+
+const pillars = p => p.evaluate(() => +document.getElementById('stage').dataset.pillars);
+async function threeD(p, check, open) {
+  await wait(p, 800); await shot(p, '3d-ships-dark');
+  const box = await p.locator('#stage').boundingBox(); let card = '';
+  for (let y = .25; y < .8 && !card; y += .03) {
+    for (let x = .2; x < .8 && !card; x += .04) {
+      await p.mouse.click(box.x + box.width * x, box.y + box.height * y);
+      if (await p.isVisible('#card')) card = await p.innerText('#card');
+    }
+  }
+  check('tapping an object opens its card', /MMSI/.test(card), card);
+  const from = await text(p, '#now'); await p.click('#play'); await wait(p, 2000); await p.click('#play');
+  check('play moves the clock', (await text(p, '#now')).slice(0, 16) > from.slice(0, 16), from);
+  await p.click('#tab-radar');
+  await p.waitForFunction(() => document.getElementById('stage').dataset.pillars > 0, null, { timeout: 30000 });
+  const max = +await p.getAttribute('#clock', 'max'), bad = []; let n = 0;
+  for (let h = 0; h <= max && bad.length < 3; h += 19, n++) {
+    await slide(p, 'clock', h);
+    const now = await text(p, '#now'), want = passAt(now.slice(0, 16));
+    try {
+      await p.waitForFunction(k => +document.getElementById('stage').dataset.pillars === k, want.n, { timeout: 9000 });
+      if (!now.includes(want.at)) bad.push([now, want]);
+    } catch (e) { bad.push([now, want, await pillars(p)]); }
+  }
+  check(`pillars equal the detections at ${n} times`, !bad.length && n > 20, bad);
+  const before = await pillars(p);
+  await p.click('#theme'); await wait(p, 1200);
+  check('light theme, same pillars', await theme(p) === 'light' && await pillars(p) === before);
+  await shot(p, '3d-radar-light');
+  const other = await open('');
+  check('the choice carries to the map', await theme(other) === 'light', await theme(other));
+  await other.close();
+}
+
+async function phoneMap(p, check) {
+  check('follows the system theme', await theme(p) === 'light');
+  await shot(p, 'phone-map-top');
+  await p.evaluate(() => document.getElementById('time').scrollIntoView()); await wait(p, 500);
+  const m = await p.locator('#map').boundingBox();
+  check('controls and map share the screen', m.y < PHONE.height * .7, m);
+  await shot(p, 'phone-map-light');
+}
+async function phone3d(p, check) {
+  await wait(p, 800); await shot(p, 'phone-3d-ships');
+  await p.tap('#tab-radar');
+  await p.waitForFunction(() => document.getElementById('stage').dataset.pillars > 0, null, { timeout: 30000 });
+  await wait(p, 800); check('radar draws', await pillars(p) > 0); await shot(p, 'phone-3d-radar');
+}
+
+server.listen(0, async () => {
+  base = `http://127.0.0.1:${server.address().port}/`;
+  browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  await Promise.all([
+    view('map radar', DESK, 'dark', '', mapRadar), view('map replay', DESK, 'light', '', mapReplay),
+    view('3d', DESK, 'dark', '3d.html', threeD),
+    view('phone map', PHONE, 'light', '', phoneMap), view('phone 3d', PHONE, 'dark', '3d.html', phone3d),
+  ]);
+  await browser.close(); server.close();
+  console.log(`${ran - failed} of ${ran} ok`); process.exit(failed ? 1 : 0);
+});
