@@ -40,7 +40,8 @@ TYPE_COLORS = {
     "Cargo": "#1565c0",
     "Passenger": "#2e7d32",
     "Fishing/Towing/Dredging": "#6a1b9a",
-    "Military/Sailing/Pleasure": "#b71c1c",
+    "Military": "#b71c1c",
+    "Sailing/Pleasure": "#ad8b00",
     "HSC": "#00838f",
     "Other": "#455a64",
     "Unknown": "#616161",
@@ -52,7 +53,8 @@ TYPE_MARKERS = {
     "Cargo": "s",         # square
     "Passenger": "^",     # triangle up
     "Fishing/Towing/Dredging": "v",  # triangle down
-    "Military/Sailing/Pleasure": "P",  # plus (filled)
+    "Military": "X",      # x (filled)
+    "Sailing/Pleasure": "P",  # plus (filled)
     "HSC": ">",           # triangle right
     "Other": "h",         # hexagon
     "Unknown": "o",       # circle
@@ -60,8 +62,10 @@ TYPE_MARKERS = {
 
 SHIP_TYPE_RANGES = {
     range(20, 30): "WIG",
-    range(30, 36): "Fishing/Towing/Dredging",
-    range(36, 40): "Military/Sailing/Pleasure",
+    range(30, 35): "Fishing/Towing/Dredging",
+    range(35, 36): "Military",
+    range(36, 38): "Sailing/Pleasure",
+    range(38, 40): "Other",
     range(40, 50): "HSC",
     range(60, 70): "Passenger",
     range(70, 80): "Cargo",
@@ -83,13 +87,13 @@ GEO_LABELS = [
     (23.80, 54.60, "UAE", 16, "#cccccc"),
     (24.00, 57.80, "OMAN", 16, "#cccccc"),
     (29.50, 48.50, "KUWAIT", 10, "#999999"),
-    (25.35, 54.80, "QATAR", 10, "#999999"),
+    (25.30, 51.20, "QATAR", 10, "#999999"),
     (26.05, 50.55, "BAHRAIN", 9, "#999999"),
     (25.20, 55.30, "Dubai", 10, "#888888"),
     (24.45, 54.65, "Abu Dhabi", 10, "#888888"),
     (27.20, 56.60, "Bandar Abbas", 9, "#888888"),
     (23.60, 58.55, "Muscat", 10, "#888888"),
-    (24.80, 49.50, "Al-Jubail", 8, "#777777"),
+    (27.00, 49.55, "Al-Jubail", 8, "#777777"),
     (26.25, 50.20, "Dammam", 8, "#777777"),
 ]
 
@@ -186,8 +190,8 @@ def query_stats(db_path: str) -> dict:
         ).fetchone()[0]
 
         # Transit stats (if analytics tables exist)
-        transit_in_24h = 0
-        transit_out_24h = 0
+        transit_in_24h = None      # not zero: nobody looked
+        transit_out_24h = None
         try:
             transit_in_24h = conn.execute(
                 "SELECT COUNT(*) FROM transit_events "
@@ -443,7 +447,9 @@ def generate_stats_summary(db_path: str = DB_PATH, output_dir: Path = OUTPUT_DIR
         f"Active vessels (30 min): {len(vessels)}",
         f"Unique vessels (24h): {stats['unique_vessels_24h']}",
         f"Total position records: {stats['total_records']:,}",
-        f"Strait transits (24h): IN {stats.get('transit_in_24h', 0)} / OUT {stats.get('transit_out_24h', 0)}",
+        "Gate crossings (24h): "
+        + ("not computed" if stats["transit_in_24h"] is None
+           else f"IN {stats['transit_in_24h']} / OUT {stats['transit_out_24h']}"),
         "",
         "## By vessel type",
     ]

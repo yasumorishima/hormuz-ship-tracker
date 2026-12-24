@@ -23,22 +23,14 @@ import matplotlib.patches as mpatches  # noqa: E402
 import matplotlib.patheffects as pe  # noqa: E402
 from shapely.geometry import shape  # noqa: E402
 
+from ship_types import SHIP_TYPE_RANGES
+
 DB_PATH = os.environ.get("AIS_DB_PATH", "/app/data/ais.db")
 OUTPUT_DIR = Path("/app/data")
 
 _DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 _GEOJSON_PATH = _DATA_DIR / "land_mask.geojson"
 
-SHIP_TYPE_RANGES = {
-    range(20, 30): "WIG",
-    range(30, 36): "Fish/Tow",
-    range(36, 40): "Military",
-    range(40, 50): "HSC",
-    range(60, 70): "Passenger",
-    range(70, 80): "Cargo",
-    range(80, 90): "Tanker",
-    range(90, 100): "Other",
-}
 
 GATE_LINES = [
     {"name": "Strait of Hormuz", "lats": [26.05, 26.65], "lons": [56.50, 56.10]},

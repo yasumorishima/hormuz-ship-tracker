@@ -24,6 +24,8 @@ import matplotlib.patches as mpatches  # noqa: E402
 import numpy as np  # noqa: E402
 from shapely.geometry import shape  # noqa: E402
 
+from ship_types import SHIP_TYPE_RANGES
+
 DB_PATH = os.environ.get("AIS_DB_PATH", "/app/data/ais.db")
 OUTPUT_DIR = Path(os.environ.get("AIS_OUTPUT_DIR", "/app/data"))
 
@@ -47,21 +49,12 @@ GATE_LINES = [
      "label_offset": (0.12, -0.15)},
 ]
 
-SHIP_TYPE_RANGES = {
-    range(20, 30): "WIG",
-    range(30, 36): "Fish/Tow",
-    range(36, 40): "Military",
-    range(40, 50): "HSC",
-    range(60, 70): "Passenger",
-    range(70, 80): "Cargo",
-    range(80, 90): "Tanker",
-    range(90, 100): "Other",
-}
 
 TYPE_COLORS_BAR = {
     "Tanker": "#e65100",
     "Cargo": "#1565c0",
     "Military": "#b71c1c",
+    "Sail/Pleasure": "#ad8b00",
     "Passenger": "#2e7d32",
     "Fish/Tow": "#6a1b9a",
     "Other": "#455a64",
@@ -180,7 +173,18 @@ def query_infographic_data(db_path, hours):
         earliest = conn.execute("SELECT MIN(timestamp) FROM positions").fetchone()[0]
         latest = conn.execute("SELECT MAX(timestamp) FROM positions").fetchone()[0]
 
+        # Only the local analytics engine fills this table; without it nobody
+        # looked, and a zero would be a claim.
+        try:
+            crossings = conn.execute(
+                "SELECT COUNT(*) FROM transit_events WHERE gate_name = 'Strait of Hormuz'"
+                + (" AND crossed_at > datetime((SELECT MAX(timestamp) FROM positions), ?)" if hours > 0 else ""),
+                (f"-{hours} hours",) if hours > 0 else ()).fetchone()[0]
+        except sqlite3.OperationalError:
+            crossings = None
+
         return {
+            "strait_crossings": crossings,
             "flags": [(r[0], r[1]) for r in flags],
             "types": sorted(type_agg.items(), key=lambda x: -x[1]),
             "ports": port_counts,
@@ -215,8 +219,8 @@ def _draw_gates(ax, fontsize=14, zoom=False):
 
 
 def _style_axis(ax):
-    ax.xaxis.set_major_formatter(plt.FuncFormatter(lambda x, _: f"{x:.0f}\u00b0E"))
-    ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda y, _: f"{y:.0f}\u00b0N"))
+    ax.xaxis.set_major_formatter(plt.FuncFormatter(lambda x, _: f"{x:g}\u00b0E"))
+    ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda y, _: f"{y:g}\u00b0N"))
     ax.tick_params(colors=TEXT_DIM, labelsize=11, length=0)
     for spine in ax.spines.values():
         spine.set_edgecolor("#1a2a3a")
@@ -241,8 +245,7 @@ def generate_heatmap(db_path=DB_PATH, output_dir=OUTPUT_DIR,
 
     # Custom colormap with better mid-range visibility
     cmap = mcolors.LinearSegmentedColormap.from_list("maritime", [
-        "#0c1220",   # background (invisible at min)
-        "#0a3060",   # dark blue
+        "#0a5a96",   # one position must still be seen
         "#0077b6",   # blue
         "#00b4d8",   # cyan
         "#48cae4",   # light cyan
@@ -272,6 +275,9 @@ def generate_heatmap(db_path=DB_PATH, output_dir=OUTPUT_DIR,
     _draw_coastline(ax1, coastlines)
 
     hb1 = ax1.hexbin(lons, lats, gridsize=60, cmap=cmap, mincnt=1,
+                     # The map's extent, not the data's: a few positions close
+                     # together would otherwise get cells too small to see.
+                     extent=(47.5, 60.0, 22.0, 30.5),
                      linewidths=0.05, edgecolors=PANEL_BG, zorder=3,
                      reduce_C_function=np.sum,
                      norm=mcolors.LogNorm(vmin=1, vmax=max(vmax_clip, 10)))
@@ -284,7 +290,7 @@ def generate_heatmap(db_path=DB_PATH, output_dir=OUTPUT_DIR,
         (23.80, 54.60, "UAE", 14, "#667788"),
         (24.20, 58.00, "OMAN", 14, "#667788"),
         (29.30, 48.30, "KUWAIT", 9, TEXT_DIM),
-        (25.40, 54.60, "QATAR", 9, TEXT_DIM),
+        (25.30, 51.20, "QATAR", 9, TEXT_DIM),
         (25.10, 55.40, "Dubai", 9, TEXT_SECONDARY),
         (27.30, 56.80, "Bandar\nAbbas", 8, TEXT_SECONDARY),
         (23.60, 58.55, "Muscat", 9, TEXT_SECONDARY),
@@ -293,7 +299,7 @@ def generate_heatmap(db_path=DB_PATH, output_dir=OUTPUT_DIR,
         ax1.text(lon, lat, label, fontsize=size, color=color, fontweight="bold",
                  ha="center", va="center", zorder=5, path_effects=te)
 
-    ax1.set_title("Persian Gulf \u2014 Full Coverage", fontsize=13,
+    ax1.set_title("Persian Gulf \u2014 Positions Heard", fontsize=13,
                   color=TEXT_PRIMARY, pad=8, loc="left", fontweight="bold")
     _style_axis(ax1)
 
@@ -322,16 +328,14 @@ def generate_heatmap(db_path=DB_PATH, output_dir=OUTPUT_DIR,
                                                np.linspace(24.5, 27.2, 90)])
         vmax_zoom = np.percentile(hist_zoom[hist_zoom > 0], 95)
         ax2.hexbin(zoom_lons, zoom_lats, gridsize=50, cmap=cmap, mincnt=1,
+                   extent=(54.3, 57.3, 24.5, 27.2),
                    linewidths=0.05, edgecolors=PANEL_BG, zorder=3,
                    norm=mcolors.LogNorm(vmin=1, vmax=max(vmax_zoom, 10)))
 
     _draw_gates(ax2, fontsize=10, zoom=True)
 
     for lat, lon, label, size, color in [
-        (26.35, 56.30, "Strait of\nHormuz", 12, ACCENT),
         (26.90, 56.60, "Bandar Abbas", 9, TEXT_SECONDARY),
-        (25.15, 55.15, "Dubai", 11, TEXT_SECONDARY),
-        (24.85, 56.35, "Fujairah", 9, TEXT_SECONDARY),
         (26.60, 54.80, "IRAN", 13, "#667788"),
         (24.65, 55.60, "UAE", 12, "#667788"),
         (24.80, 57.10, "OMAN", 12, "#667788"),
@@ -350,11 +354,11 @@ def generate_heatmap(db_path=DB_PATH, output_dir=OUTPUT_DIR,
         linewidth=1.5, linestyle="--", zorder=6,
     )
     ax2.add_patch(dead_zone)
-    ax2.text(56.32, 26.82, "MID-STRAIT",
+    ax2.text(56.32, 25.93, "MID-STRAIT",
              fontsize=10, color=WARN, fontweight="bold",
              ha="center", va="bottom", zorder=7,
              path_effects=[pe.withStroke(linewidth=2, foreground=PANEL_BG)])
-    ax2.text(56.32, 26.76, "coverage here not measured",
+    ax2.text(56.32, 25.91, "coverage here not measured",
              fontsize=8, color="#cc5555", ha="center", va="top", zorder=7,
              path_effects=[pe.withStroke(linewidth=2, foreground=PANEL_BG)])
 
@@ -381,7 +385,7 @@ def generate_heatmap(db_path=DB_PATH, output_dir=OUTPUT_DIR,
     bars = ax_ports.barh(port_names, port_vals, color=ACCENT, alpha=0.8, height=0.55)
     for bar, val in zip(bars, port_vals):
         if val > 0:
-            ax_ports.text(bar.get_width() + 3, bar.get_y() + bar.get_height() / 2,
+            ax_ports.text(bar.get_width() + max(port_vals) * 0.03, bar.get_y() + bar.get_height() / 2,
                           str(val), va="center", ha="left",
                           fontsize=13, color=TEXT_PRIMARY, fontweight="bold")
     ax_ports.set_title("Ships by Port Area", fontsize=14,
@@ -399,7 +403,7 @@ def generate_heatmap(db_path=DB_PATH, output_dir=OUTPUT_DIR,
                          alpha=0.85, height=0.55)
     for bar, val in zip(bars, flag_vals[::-1]):
         if val > 0:
-            ax_flags.text(bar.get_width() + 1.5, bar.get_y() + bar.get_height() / 2,
+            ax_flags.text(bar.get_width() + max(flag_vals) * 0.03, bar.get_y() + bar.get_height() / 2,
                           str(val), va="center", ha="left",
                           fontsize=13, color=TEXT_PRIMARY, fontweight="bold")
     ax_flags.set_title("Ships by Flag State", fontsize=14,
@@ -416,7 +420,7 @@ def generate_heatmap(db_path=DB_PATH, output_dir=OUTPUT_DIR,
                          color=type_bar_colors[::-1], alpha=0.85, height=0.55)
     for bar, val in zip(bars, type_vals[::-1]):
         if val > 0:
-            ax_types.text(bar.get_width() + 1.5, bar.get_y() + bar.get_height() / 2,
+            ax_types.text(bar.get_width() + max(type_vals) * 0.03, bar.get_y() + bar.get_height() / 2,
                           str(val), va="center", ha="left",
                           fontsize=13, color=TEXT_PRIMARY, fontweight="bold")
     ax_types.set_title("Ships by Type", fontsize=14,
@@ -436,8 +440,12 @@ def generate_heatmap(db_path=DB_PATH, output_dir=OUTPUT_DIR,
              fontsize=11, color=TEXT_SECONDARY, va="top")
 
     # Key finding badge
-    fig.text(0.65, 0.97, "STRAIT TRANSIT: 0", fontsize=16, fontweight="bold",
-             color=WARN, va="top",
+    crossings = info["strait_crossings"]
+    fig.text(0.65, 0.97,
+             "Strait crossings: not computed" if crossings is None
+             else f"Strait crossings detected: {crossings}",
+             fontsize=16, fontweight="bold",
+             color=TEXT_SECONDARY if crossings is None else WARN, va="top",
              path_effects=[pe.withStroke(linewidth=2, foreground=BG)])
     fig.text(0.65, 0.935,
              f"{info['anomaly']:,} anomalies excluded",

@@ -1,41 +1,49 @@
 # Strait of Hormuz — Maritime Monitor
 
-Vessel tracking and maritime intelligence for the Persian Gulf, Strait of Hormuz, and Gulf of Oman, from sampled AIS.
-Monitors shipping patterns using AIS data, with automated transit detection, vessel state classification, data quality analysis, and visualization tools.
+Sentinel-1 radar detections in the Strait of Hormuz, one pass every day or two, and the little AIS that shore receivers hear in the Persian Gulf and Gulf of Oman.
+A radar detection is a bright object the size of a vessel; the number of them is not a ship count.
 Collection, storage and publishing all run on free hosted infrastructure — GitHub Actions and a Hugging Face dataset, no machine of our own. See **[docs/PIPELINE.md](docs/PIPELINE.md)**.
+
+**[Open the live map](https://yasumorishima.github.io/hormuz-ship-tracker/)** · **[Open it in 3D](https://yasumorishima.github.io/hormuz-ship-tracker/3d.html)** — both run in the browser, on a phone too, in a light or a dark theme.
+
+| Radar in the strait, 18 December 2026 | Ships off Dubai, 16 March 2026 |
+|---|---|
+| [![Radar detections in the Strait of Hormuz drawn as pillars](docs/images/3d_radar.png)](https://yasumorishima.github.io/hormuz-ship-tracker/3d.html) | [![Ships off Dubai with their past six hours rising above them](docs/images/3d_ships.png)](https://yasumorishima.github.io/hormuz-ship-tracker/3d.html) |
+| Each pillar is a bright object the size of a vessel, **not a ship count**; its height is its measured length. Orange ones recur in the same place. | Height is time: the past six hours stand above each ship. A straight pillar stayed put, a slanted line moved. **History, not now.** |
 
 > [!IMPORTANT]
 > **The strait itself is still almost unobserved by AIS, and it is not the pipeline.**
 > aisstream.io accepts the subscription and sends little or nothing for this
 > water. Measured 2026-09-16 and 09-17: three minutes of the **whole world** on
 > the same connection returned 9,500–12,300 vessels, **none inside the
-> strait**. Since then receivers have appeared at a few Gulf ports: 2,846
-> positions from 675 vessels over 65 days with data (2026-10-06 to 12-20),
+> strait**. Since then receivers have appeared at a few Gulf ports: 2,877
+> positions from 675 vessels over 68 days with data (2026-10-06 to 12-23),
 > three quarters of them around Dubai, and **47 positions from 36 vessels
 > inside the strait (55.8–57.5E, 25.8–27.0N)**, the last of them on 10-21.
-> December brought 1 to 5 positions a day.
+> December brought 1 to 5 positions a day until the 22nd, when each listening
+> window went from three minutes to thirty, on trial: 18 positions that day and
+> 10 the next, from five vessels each, none of them in the strait.
 >
 > The AIS collector keeps sampling a few times a day, so it picks coverage
 > up by itself if it grows. **A second collector watches the same water with
 > radar**, which needs nobody to be listening and nothing to be transmitting —
-> see [Radar](#radar-when-nobody-is-listening) below. The images in this
-> section are the last ones the Raspberry Pi produced from AIS.
+> see [Radar](#radar-when-nobody-is-listening) below.
 
-![Traffic Density Heatmap](docs/heatmap.png)
-
-### At a Glance — 2026-03 archive
+### At a Glance — 14–18 March 2026
 
 | Positions | Vessels | Strait Transit | Top Port | Top Flag | Top Type |
 |---:|---:|---:|---|---|---|
 | 43,000+ | 384 | **0** | Dubai / Jebel Ali (196) | Panama (63) | Tanker (81) |
 
-**[View full statistics →](docs/STATS.md)** — daily breakdown, hourly traffic pattern, top ships, flag states, destinations *(published every 3h when there is anything to publish, covering the last 48 hours)*. The table above is the 2026-03 collection on the Raspberry Pi, kept as `positions.parquet` in the [dataset](https://huggingface.co/datasets/yasumorishima/hormuz-ais). Transit counts are not computed on the hosted path — see [docs/PIPELINE.md](docs/PIPELINE.md).
+**[View full statistics →](docs/STATS.md)** — daily breakdown, hourly traffic pattern, top ships, flag states, destinations *(published every 3h when there is anything to publish, covering the last 48 hours)*. The table above was counted on the Raspberry Pi over its first five days; it went on to 11 April, and the whole collection (175,773 positions) is `positions.parquet` in the [dataset](https://huggingface.co/datasets/yasumorishima/hormuz-ais). Transit counts are not computed on the hosted path — see [docs/PIPELINE.md](docs/PIPELINE.md).
 
-### Latest Snapshot — the last one collected, 2026-04
+### AIS, last 48 hours — often nearly empty
 
-Published every 3 hours when there is anything to publish; see the notice above.
+Both are redrawn every 3 hours when there is anything to draw. The first is the last 48 hours; the second is only the vessels heard in the last 30 minutes, usually none, because the collector listens a few times a day.
 
-![Latest Snapshot](docs/snapshot_latest.png)
+![AIS positions heard in the last 48 hours](docs/heatmap.png)
+
+![Vessels heard in the last 30 minutes](docs/snapshot_latest.png)
 
 ## Radar, when nobody is listening
 
@@ -45,8 +53,8 @@ transmitting — including the ships that would rather not be seen, which in
 this strait is not a hypothetical.
 
 A pass comes **about once every two days** (two satellites), the imagery is
-free and needs no account: **151 scenes from 2026-09-09 to 12-21** so far
-(checked against the catalogue on 2026-12-22, it held every scene). A 200 km box is
+free and needs no account: **153 scenes from 2026-09-09 to 12-23** so far
+(checked against the catalogue on 2026-12-24: none missing up to that date). A 200 km box is
 cut out of each 702 MB file by byte range, and vessel-sized bright objects are
 picked out against a local background. The [live map](https://yasumorishima.github.io/hormuz-ship-tracker/)
 draws the latest pass, and a time slider plays through the earlier ones,
@@ -71,7 +79,9 @@ repository's own archive is dense — on passes the threshold was not chosen on:
 **20 of 35 vessels AIS placed in scored water were found** within 300 m (57%,
 95% interval 39–74%; 24 of 24 on the two scenes the threshold was tuned on).
 Most of the misses were AIS positions that cannot be real — hundreds of
-vessels reporting one point — and without them it was 20 of 27. That
+vessels reporting one point — and without them it was 20 of 27. That is the
+full detector: with the map's default cut (3 km or more from shore, strong ones
+only) it was **3 of 17**, so an empty patch of the map is not empty water. It
 measures recall only — an unmatched radar detection may be a buoy, a rig, or a
 ship with its transponder off, and this data cannot tell them apart.
 
@@ -99,7 +109,7 @@ settings (or the shipped detector against what it stored) on the same real
 scenes and groups every difference by kind, stage, distance band, SNR and pass
 geometry ([docs/sar_diff.md](docs/sar_diff.md)).
 
-## Key Findings — from the 2026-03 archive
+## Key Findings — AIS, 14–18 March 2026
 
 - **0 confirmed Strait of Hormuz crossings** — no vessel was detected crossing the gate line during that collection. Absence of a detection is not evidence that no crossing happened
 - **Coverage is terrestrial** — shore-based AIS reaches the horizon from the antenna, tens of nautical miles. The strait is about 33 km (21 miles) wide at its narrowest and wider along most of its length; **how much of it this data actually sees has not been measured**. Satellite AIS would answer that and is not free
@@ -171,6 +181,8 @@ Animated GIF with smooth interpolated vessel movement, trails, and transit count
 
 ![Vessel Movement Timelapse](docs/timelapse.gif)
 
+*March 2026, off Dubai.*
+
 ```bash
 docker exec hormuz-tracker python3 src/timelapse.py --hours 24 --interval 10 --trail 90 --fps 10
 ```
@@ -179,6 +191,8 @@ docker exec hormuz-tracker python3 src/timelapse.py --hours 24 --interval 10 --t
 Map + table showing gate crossings with ship details (name, type, flag, speed, destination), plus Karachi-bound vessel tracking.
 
 ![Transit Report](docs/transit_report.png)
+
+*14–18 March 2026. The type "Military" in this old image is a labelling mistake, since fixed: those are sailing and pleasure craft (AIS codes 36 and 37).*
 
 ### Animated Replay (`/replay`)
 Browser-based Leaflet.js playback with play/pause, speed control (0.25x–16x), timeline scrubbing, and transit ship panel. Keyboard shortcuts: Space (play), arrows (step), +/- (speed).
@@ -271,24 +285,6 @@ docker exec hormuz-tracker python src/migrate.py
 - **SQLite periodic purge** — retain summarized stats, drop raw positions older than N days
 - **Cloudflare Tunnel** — expose the dashboard publicly without a static IP
 - **Additional gate lines** — Bab el-Mandeb, Suez approach, or other chokepoints using the same infrastructure
-- [x] ~~**GCP BigQuery integration**~~ — **2026-04-19 退役**（Grafana 公開廃止、RPi5 Parquet `/mnt/ssd/hormuz_shared/` にバックアップ、SQLite が一次ソース）
-
-#### 国旗別トラフィック（TOP 10）
-
-| Flag | Vessels | Positions | Avg Speed |
-|---|---|---|---|
-| PA (Panama) | 83 | 8,678 | 12.9 |
-| AE (UAE) | 60 | 21,052 | 4.8 |
-| MH (Marshall Islands) | 48 | 10,636 | 17.6 |
-| LR (Liberia) | 45 | 6,775 | 5.9 |
-| KN (Saint Kitts) | 26 | 2,162 | 9.3 |
-| SG (Singapore) | 23 | 3,245 | 16.1 |
-| HK (Hong Kong) | 17 | 1,703 | 25.5 |
-| KM (Comoros) | 13 | 1,424 | 4.4 |
-| NL (Netherlands) | 10 | 6,660 | 2.6 |
-| VC (St. Vincent) | 10 | 3,292 | 15.8 |
-
-> 便宜置籍船（PA/MH/LR/KN等）が上位を占めるのは国際海運の一般的な傾向です。UAE船籍は地元港湾のタグボート・補給船が多く、平均速度が低いのはそのためです
 
 ## Data Source
 

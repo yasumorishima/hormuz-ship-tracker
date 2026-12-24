@@ -16,7 +16,8 @@ const status = document.getElementById('status');
 const say = html => { status.innerHTML = html; };
 
 const map = L.map('map', { preferCanvas: true, attributionControl: false })
-  .fitBounds(BBOX);
+  // On a phone the whole Gulf turns the strait into one blot.
+  .fitBounds(innerWidth < 700 ? SAR_BOX : BBOX);
 map.createPane('land');
 map.getPane('land').style.zIndex = 250;
 

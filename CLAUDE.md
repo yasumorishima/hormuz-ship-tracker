@@ -22,7 +22,7 @@ HF dataset `yasumorishima/hormuz-ais` に積んで、GitHub Pages の地図（`d
   smoke も検証も秘密なしで回す（**本番キーをバグ探しに使わない**）。
 - 依存：`pip install -r requirements-test.txt`（SAR の依存も含む・`websockets==15.0.1` と `shapely==2.0.7` は固定のまま緩めない）。
   **`docs/` の画面を変えたら `.claude/skills/verify/SKILL.md` の手順で実際に動かす**（実データ・約 40 秒・公開前）。
-  検査は `tests.yml` と同じ `unittest.defaultTestLoader.discover("tests")`（12-23 時点で 207 件・skip 1 件でも赤扱い）＋ `python scripts/sar_smoke.py`（実シーン 1 枚）。
+  検査は `tests.yml` と同じ `unittest.defaultTestLoader.discover("tests")`（12-25 時点で 213 件・skip 1 件でも赤扱い）＋ `python scripts/sar_smoke.py`（実シーン 1 枚）。
   **検出器を触る PR は `python scripts/sar_diff.py --stored --scenes 4`（差 0 件が条件）と、変更の A/B 差分（予想を先に書く）を付ける**（`docs/sar_diff.md`）。
   `scripts/generate_sar_water_mask.py` はピーク約 4.4GB（コンテナなら回せる。RPi5 では回せなかった）。
 
@@ -220,6 +220,8 @@ AIS・公開：
 - テストの `sys.modules["land_filter"]` stub は discovery 下で後から import した側に漏れる＝差し替えは `ais_parse.is_on_land` を直接。
 - 地図：CSP に `'wasm-unsafe-eval'` が要る（`hyparquet-compressors` が WebAssembly）。無いと "Loading" のまま無言で止まる。
   headless ブラウザで確かめるときはページの console を必ず拾う。`mmsi` はブラウザでは BigInt（`JSON.stringify` で落ちる）。
+- **公開画像は実データの少ない日に目で見る**（12-25）：`heatmap.py` は点が 28 件だと升が見えないほど小さく、地図が空に見えていた（`hexbin` は `extent` を必ず渡す）。
+  「STRAIT TRANSIT: 0」は固定の文字で、AIS の種類 36・37（帆船・プレジャーボート）を「Military」と出していた。種類の表は `src/ship_types.py` の 1 つだけ。測っていない数は 0 でなく「not computed」。
 - 図の中にも主張が焼かれている（`heatmap.py` が描いた文言）。文章を直したら画像も直す。
 - CodeRabbit は star 10 未満の repo を自動レビューしない（`SUCCESS` の緑はレビュー済みではない）。走らせるときは bot コメントの
   `- [ ] 🔍 Trigger review` を `- [x]` にする。
