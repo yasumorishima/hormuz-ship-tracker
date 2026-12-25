@@ -62,7 +62,8 @@ with a chart per satellite track of how the count has moved. A second slider
 plays **ship movements hour by hour**, from the weeks AIS was collected round
 the clock (14 March to 11 April 2026) — off Dubai, hardly ever in the strait.
 The same two are in [3D](https://yasumorishima.github.io/hormuz-ship-tracker/3d.html),
-where height is time for the ships and measured length for the radar detections.
+where height is time for the ships and measured length for the radar detections,
+over the real mountains drawn four times too tall (Copernicus DEM).
 
 What a circle on that map is not: **a ship count, or a track**. It is one
 instant, and a bright object the size of a vessel. Within 1 km of the shore
