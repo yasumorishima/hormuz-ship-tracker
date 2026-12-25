@@ -77,6 +77,7 @@ async function view(name, viewport, colorScheme, page, drive) {
 const passAt = t => truth.filter(x => x.at <= t).pop();
 
 async function mapRadar(p, check) {
+  await p.click('.more summary');
   await p.selectOption('#period', '0'); await wait(p, 500);
   const max = +await p.getAttribute('#clock', 'max'), bad = []; let n = 0;
   for (let h = 0; h <= max && bad.length < 3; h += 31, n++) {
@@ -144,6 +145,14 @@ async function threeD(p, check, open) {
     } catch (e) { bad.push([now, want, await blips(p)]); }
   }
   check(`marks equal the detections at ${n} times`, !bad.length && n > 20, bad);
+  // Away and back before the first read ends: once drew every mark twice.
+  const a = Math.round(max / 2); await p.reload();
+  await p.waitForFunction(() => document.getElementById('stage').dataset.relief > 0, null, { timeout: 30000 });
+  await p.click('#tab-radar'); await p.waitForFunction(() => document.getElementById('stage').dataset.blips > 0, null, { timeout: 30000 });
+  for (const v of [a, 0, a]) await slide(p, 'clock', v);
+  await wait(p, 1500);
+  const want = passAt((await text(p, '#now')).slice(0, 16)).n;
+  check('a quick scrub draws each mark once', await blips(p) === want, [await blips(p), want]);
   const before = await blips(p);
   await p.click('#theme'); await wait(p, 1200);
   check('light theme, same marks', await theme(p) === 'light' && await blips(p) === before);
@@ -156,10 +165,15 @@ async function threeD(p, check, open) {
 async function phoneMap(p, check) {
   check('follows the system theme', await theme(p) === 'light');
   await shot(p, 'phone-map-top');
+  const top = await p.locator('#map').boundingBox();
+  check('the map is on the first screen', top.y < PHONE.height * .5, top);
   await p.evaluate(() => document.getElementById('time').scrollIntoView()); await wait(p, 500);
   const m = await p.locator('#map').boundingBox();
   check('controls and map share the screen', m.y < PHONE.height * .7, m);
   await shot(p, 'phone-map-light');
+  check('every mark is explained', await p.locator('.live dl dt').count() === 8 && await p.locator('.live dl').isVisible());
+  await p.click('#lead a[href="#ja"]'); await wait(p, 300);
+  check('the Japanese text opens', await p.locator('#ja dl').first().isVisible());
 }
 async function phone3d(p, check) {
   await wait(p, 800); await shot(p, 'phone-3d-ships');

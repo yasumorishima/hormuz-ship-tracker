@@ -14,7 +14,7 @@ const bar = $('clock');
 const now = $('now');
 
 const TRAIL_HOURS = 6;
-const BLIP = m => 0.8 + 0.005 * m;  // radius of a radar mark for a length in metres
+const BLIP = m => 0.4 + 0.003 * m;  // radius of a radar mark for a length in metres, from afar
 const RELIEF = 4;                 // the land's height, times the true one
 const ROUGH = 0.4;                // how far, in scene units, a slope may be off (100 m)
 const TOP_M = 4500;               // what a byte of terrain.gz counts up to
@@ -57,9 +57,11 @@ const controls = new THREE.OrbitControls(camera, renderer.domElement);
 controls.maxPolarAngle = Math.PI * 0.47;       // never from under the sea
 controls.minDistance = 12;
 controls.maxDistance = 600;
+controls.zoomToCursor = true;                  // to what the reader points at, not the middle
 controls.addEventListener('change', () => {
   // Never inside a mountain: its far side is not drawn.
   camera.position.y = Math.max(camera.position.y, groundAt(camera.position.x, camera.position.z) + 1.5);
+  rescale();
   dirty = true;
 });
 scene.add(new THREE.AmbientLight('#ffffff', 1.2));
@@ -68,6 +70,18 @@ sun.position.set(-160, 110, 60);           // low, so that slopes show
 scene.add(sun);
 
 let dirty = true;
+
+/** Marks have to be far larger than life to be seen, and then they hide one
+ * another. So they shrink on the map as the reader comes closer, though they
+ * still grow on the screen: `from` is the distance they are designed for. */
+let drawnAt = 0;
+const closeness = from => Math.min(1.3, (camera.position.distanceTo(controls.target) / from) ** 0.6);
+function rescale() {
+  const d = camera.position.distanceTo(controls.target);
+  if (!view || Math.abs(d / drawnAt - 1) < 0.04) return;
+  drawnAt = d;
+  view.resize();
+}
 
 function resize() {
   const [w, h] = [stage.clientWidth, stage.clientHeight];
@@ -305,6 +319,25 @@ function many(geometry, max, options = {}) {
   mesh.userData.info = [];
   return mesh;
 }
+/** A disc with an edge, so that two that overlap still read as two. The edge
+ * is a multiple of the disc's colour: darker, or lighter where the disc is
+ * nearly black. Drawn in the order given, without writing depth. */
+function discs(max, onLight) {
+  const g = new THREE.CylinderGeometry(0.76, 1, 1, 20);
+  const up = g.attributes.normal;
+  const edge = new THREE.Float32BufferAttribute(new Float32Array(up.count * 3), 3);
+  g.setAttribute('color', edge);
+  const paintEdge = () => {
+    for (let i = 0; i < up.count; i += 1) edge.array.fill(up.getY(i) > 0.9 ? 1 : isLight() ? onLight : 0.12, i * 3, i * 3 + 3);
+    edge.needsUpdate = true;
+  };
+  paintEdge();
+  document.addEventListener('themechange', paintEdge);
+  const mesh = many(g, max, { vertexColors: true, depthWrite: false });
+  mesh.userData.flat = true;
+  mesh.renderOrder = 1;                // over the lines
+  return mesh;
+}
 function put(mesh, colour, info) {
   if (mesh.count >= mesh.instanceMatrix.count) return;
   m4.compose(pos, quat, size);
@@ -327,7 +360,7 @@ function finish(...meshes) {
 const ships = new THREE.Group();
 const hull = new THREE.ConeGeometry(0.7, 3, 10).rotateX(Math.PI / 2);     // points along +z
 const moving = many(hull, MAX_SHIPS);
-const still = many(new THREE.CylinderGeometry(0.75, 0.75, 0.8, 14), MAX_SHIPS);
+const still = discs(MAX_SHIPS, 0.35);
 const trail = many(new THREE.CylinderGeometry(0.2, 0.2, 1, 6), MAX_SHIPS * TRAIL_HOURS);
 ships.add(trail, moving, still);
 
@@ -336,7 +369,7 @@ const sea = themed({ color: new THREE.Color(tone(SEA)) }, SEA).color;
 
 const shipView = {
   group: ships, note: 'note-ships', data: null, at: 0,
-  eye: [X(54.8), 42, Z(24.62)], look: [X(55.12), 0, Z(25.3)],
+  eye: [X(54.8), 42, Z(24.62)], look: [X(55.12), 0, Z(25.3)], back: 1.5,
   key: () => `${TYPES.map(t => `<i style="background:${t.colour}"></i>${t.name}`).join('<br>')}<span class="wide"><hr>Arrow: moving<br>Disc: staying put<br>Line: its past 6 hours</span>`,
   async load() {
     const r = await fetch('replay.json');
@@ -349,7 +382,9 @@ const shipView = {
   },
   marks: () => [],
   perSecond: 1.6,                         // hours
+  resize() { if (this.data) this.draw(); },
   draw() {
+    const k0 = closeness(92);
     const h = Math.min(this.max, Math.floor(this.at)); const part = this.at - h;
     for (const m of [moving, still, trail]) m.count = 0;
     for (const r of this.data.hours[h]) {
@@ -363,7 +398,7 @@ const shipView = {
       const goes = joins(r, next) ? next : r;
       const here = [X(r[2] + (goes[2] - r[2]) * part), Z(r[1] + (goes[1] - r[1]) * part)];
       const [a, b] = goes !== r ? [r, goes] : joins(r, prev) ? [prev, r] : [r, r];
-      size.set(1, 1, 1);
+      size.setScalar(k0);
       if (km(a, b) >= MOVED_KM) {
         dir.set(X(b[2]) - X(a[2]), 0, Z(b[1]) - Z(a[1])).normalize();
         quat.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
@@ -371,7 +406,8 @@ const shipView = {
         put(moving, colour, info);
       } else {
         quat.identity();
-        pos.set(here[0], 0.4, here[1]);
+        pos.set(here[0], 0.3, here[1]);
+        size.set(0.8 * k0, 0.5 * k0, 0.8 * k0);
         put(still, colour, info);
       }
       // Where it came from, on the water, fading with age.
@@ -387,7 +423,7 @@ const shipView = {
         if (long > 0.01) {
           quat.setFromUnitVectors(UP, dir.divideScalar(long));
           pos.set((from[0] + to[0]) / 2, 0.25, (from[1] + to[1]) / 2);
-          size.set(1, long, 1);
+          size.set(k0, long, k0);
           put(trail, faded.set(colour).lerp(sea, 0.65 * k / TRAIL_HOURS), info);
         }
         from = to; drawn = past;
@@ -407,7 +443,7 @@ const shipView = {
 const radar = new THREE.Group();
 // Round, and its size the length: the measured direction of something a few
 // pixels long would look like a heading.
-const blips = many(new THREE.CylinderGeometry(0.75, 1, 1, 18), MAX_BLIPS);
+const blips = discs(MAX_BLIPS, 5);
 radar.add(blips);
 {
   const [[s, w], [n, e]] = SAR_BOX;
@@ -423,8 +459,8 @@ radar.add(blips);
 }
 
 const radarView = {
-  group: radar, note: 'note-radar', at: 0, shown: null, drawn: null,
-  eye: [X(56.5), 140, Z(24.55)], look: [X(56.5), 0, Z(26.25)],
+  group: radar, note: 'note-radar', at: 0, objects: [], shown: null, drawn: null,
+  eye: [X(56.5), 195, Z(25.1)], look: [X(56.5), 0, Z(26.22)], back: 1,
   key: () => `<i style="background:${tone('#f2f5f8')}"></i>Radar detection<br>`
     + `<i style="background:${recurColour()}"></i>Recurs in the same place<span class="wide"><hr>Bigger disc: longer object</span>`,
   async load() {
@@ -437,6 +473,18 @@ const radarView = {
     this.t0 = Math.max(first, Math.floor(this.end / HOUR) * HOUR - RADAR_DAYS * 24 * HOUR);
     this.max = (this.end - this.t0) / HOUR;
     this.at = this.max;
+  },
+  resize() {
+    const k = closeness(235);
+    quat.identity();
+    blips.count = 0;
+    for (const b of this.objects) {
+      const r = BLIP(b.metres) * k;
+      pos.set(b.x, 0.3, b.z);
+      size.set(r, 0.5 * k, r);
+      put(blips, b.colour, b.info);
+    }
+    finish(blips);
   },
   marks() { return this.passes.map(p => Date.parse(p.when)).filter(t => t >= this.t0); },
   perSecond: 20,
@@ -454,25 +502,25 @@ const radarView = {
     dirty = true;
     if (this.shown === p.pass) return this.reading;
     this.shown = p.pass;
+    this.objects = [];
     blips.count = 0;                   // never another pass's marks under this date
     this.reading = rowsFor(p).then(rows => {
       if (this.shown !== p.pass) return;
-      blips.count = 0;
+      const found = [];                // two reads of one pass can both end here
       for (const r of rows) {
         if (!r.vessel_sized || r.latitude === null || r.longitude === null) continue;
         if (Number(r.dist_to_land_km) < SAR_MIN_SHORE_KM || !(Number(r.snr) > SAR_MIN_SNR)) continue;
         const place = this.places && nearestPlace(this.places, r.latitude, r.longitude);
         const metres = Number(r.length_m);
-        quat.identity();
-        pos.set(X(r.longitude), 0.4, Z(r.latitude));
-        size.set(BLIP(metres), 0.8, BLIP(metres));
-        put(blips, place ? recurColour() : tone('#f2f5f8'), {
+        found.push({ metres, x: X(r.longitude), z: Z(r.latitude),
+          colour: place ? recurColour() : tone('#f2f5f8'), info: {
           name: place ? 'Recurs in the same place: a structure or an anchorage; may still be a ship'
             : 'Radar detection: a bright object of vessel size, not an identified ship',
           rows: [['Length', `about ${Math.round(metres)} m`], ['SNR', Number(r.snr).toFixed(1)],
-            ['From shore', `${Number(r.dist_to_land_km).toFixed(1)} km`]] });
+            ['From shore', `${Number(r.dist_to_land_km).toFixed(1)} km`]] } });
       }
-      finish(blips);
+      this.objects = found.sort((a, b) => b.metres - a.metres);     // the small ones on top
+      this.resize();
       stage.dataset.blips = blips.count;
       const next = this.passes[this.passes.indexOf(p) + 1];
       if (next) rowsFor(next).catch(() => {});   // read ahead
@@ -513,7 +561,7 @@ function home() {
   controls.target.set(...view.look);
   // A tall, narrow screen sees less to the sides, so stand further back.
   if (camera.aspect < 1) {
-    camera.position.sub(controls.target).multiplyScalar(1.5).add(controls.target);
+    camera.position.sub(controls.target).multiplyScalar(view.back).add(controls.target);
   }
   controls.update();
 }
@@ -522,6 +570,7 @@ async function setView(next) {
   if (view === next) return;
   stop();
   view = next;
+  drawnAt = 0;
   const isShips = view === shipView;
   $('tab-ships').setAttribute('aria-pressed', String(isShips));
   $('tab-radar').setAttribute('aria-pressed', String(!isShips));
@@ -587,7 +636,11 @@ renderer.domElement.addEventListener('pointerup', e => {
   for (const [dx, dy] of [[0, 0], [6, 0], [-6, 0], [0, 6], [0, -6], [11, 0], [-11, 0], [0, 11], [0, -11]]) {
     ray.setFromCamera(new THREE.Vector2(2 * (e.clientX + dx - box.left) / box.width - 1,
       1 - 2 * (e.clientY + dy - box.top) / box.height), camera);
-    [hit] = ray.intersectObjects(view === shipView ? [moving, still, trail] : [blips]);
+    const hits = ray.intersectObjects(view === shipView ? [moving, still, trail] : [blips]);
+    [hit] = hits;
+    if (hit?.object.userData.flat) {    // the disc painted last is the one in sight
+      hit = hits.filter(q => q.object === hit.object).reduce((a, b) => (b.instanceId > a.instanceId ? b : a));
+    }
     if (hit) break;
   }
   if (hit) {                           // not through a mountain

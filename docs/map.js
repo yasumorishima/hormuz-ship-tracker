@@ -15,9 +15,10 @@ const isAnomalous = v => v.speed === null || v.speed === undefined || v.speed >=
 const status = document.getElementById('status');
 const say = html => { status.innerHTML = html; };
 
-const map = L.map('map', { preferCanvas: true, attributionControl: false })
-  // On a phone the whole Gulf turns the strait into one blot.
-  .fitBounds(innerWidth < 700 ? SAR_BOX : BBOX);
+const map = L.map('map', { preferCanvas: true, zoomSnap: 0.25, attributionControl: false })
+  // The whole Gulf turns the strait into one blot, so the map opens on the
+  // strait and the waters off Dubai, where most of the vessels heard are.
+  .fitBounds([[24.95, 54.9], SAR_BOX[1]], { padding: [0, 0] });
 map.createPane('land');
 map.getPane('land').style.zIndex = 250;
 
@@ -37,7 +38,10 @@ fetch('land_mask.geojson')
   .catch(e => console.error('land mask did not load', e));
 
 const area = L.rectangle(BBOX, { color: tone('#4aa8ff'), weight: 1, dashArray: '5 5', fill: false })
-  .addTo(map).bindTooltip('Collection area');
+  .addTo(map).bindTooltip('Where ships are listened for');
+// What radar searches; not on the map beside the archive.
+const radarFrame = L.rectangle(SAR_BOX, { color: tone('#4aa8ff'), weight: 1.5, opacity: 0.8, fill: false })
+  .addTo(map).bindTooltip('Searched by radar');
 
 /** Newest file worth drawing, and an honest label for it. */
 function chooseSource(entries) {
@@ -123,9 +127,20 @@ const legend = L.control({ position: 'bottomright' });
 legend.onAdd = () => {
   const div = L.DomUtil.create('div', 'legend');
   div.innerHTML = TYPES.map(t =>
-    `<i style="background:${t.colour}"></i>${t.name}`).join('<br>');
+    `<i style="background:${t.colour}"></i>${t.name}`).join('<br>')
+    + (mode === 'radar' ? `<hr><i style="border:2px solid ${tone('#f2f5f8')}"></i>Seen by radar`
+      + `<br><i style="border:2px solid ${recurColour()}"></i>Same place again` : '');
   return div;
 };
+
+/** Vessels the reader cannot see from here should not read as missing. */
+function countInView() {
+  const el = document.getElementById('in-view');
+  if (!el || mode !== 'radar') return;
+  const out = liveVessels.filter(v => !map.getBounds().contains([v.latitude, v.longitude])).length;
+  el.textContent = out ? ` (${out === liveVessels.length ? 'all' : out} outside this view: zoom out)` : '';
+}
+map.on('moveend', countInView);
 
 async function load(listing) {
   const source = chooseSource(listing);
@@ -141,11 +156,12 @@ async function load(listing) {
   const newest = vessels.reduce(
     (a, v) => (a === null || String(v.timestamp) > a ? String(v.timestamp) : a), null);
   const age = newest ? ago(newest) : null;
-  say(`<b>${vessels.length}</b> vessels from ${KIND[source.kind]}`
+  say(`<b>${vessels.length}</b> vessels<span id="in-view"></span> from ${KIND[source.kind]}`
     + (age ? `, reported <b>${age}</b>` : '')
     + ` — <code>${esc(source.path)}</code>, read from the dataset in your browser.`
     + (source.kind === 'archive'
       ? ' <b>Collection has not started yet</b>, so this is history, not now.' : ''));
+  countInView();
 }
 
 // ------------------------------------------------------------------ radar --
@@ -209,7 +225,7 @@ async function newestSeenPass(entries, tries = 6) {
 }
 
 const SAR_BANDS = [
-  { name: `Radar, ${SAR_MIN_SHORE_KM} km or more from shore, SNR over ${SAR_MIN_SNR}`, on: true,
+  { name: `Radar, ${SAR_MIN_SHORE_KM} km or more from shore, strong (SNR over ${SAR_MIN_SNR})`, on: true,
     test: (d, snr) => d >= SAR_MIN_SHORE_KM && snr > SAR_MIN_SNR, get colour() { return tone('#f2f5f8'); } },
   { name: `Radar, ${SAR_MIN_SHORE_KM} km or more from shore, weak (mostly unconfirmed)`, on: false,
     test: (d, snr) => d >= SAR_MIN_SHORE_KM && !(snr > SAR_MIN_SNR), get colour() { return tone('#7f93a8'); } },
@@ -323,7 +339,7 @@ function describePass(p, isLatest, passes, places, counts, recur) {
     + `from shore in the ${isLatest ? 'latest ' : '<b>past</b> '}Sentinel-1 pass, `
     + `<b>${esc(label(p))}</b>`
     + (age ? ` (${esc(age)})` : '')
-    + `, which saw about <b>${esc(seen)}%</b> of the radar box — the rest is unobserved, not empty.`
+    + `, which saw about <b>${esc(seen)}%</b> of the blue frame — the rest is unobserved, not empty.`
     + recurNote + context
     + ` One instant, not a track. ${counts[1]} weak ones and ${counts[2] + counts[3]} `
     + 'nearer the shore are off by default.');
@@ -364,7 +380,7 @@ function drawHistory(passes, selected, pick) {
     const cap = document.createElement('figcaption');
     const seen = Math.round(100 * median(own.map(p => p.covered)));
     cap.textContent = `About ${own[own.length - 1].when.slice(11, 16)} UTC, ${own[0].orbit}: `
-      + `sees ${seen}% of the box, ${own.length} passes`;
+      + `sees ${seen}% of the blue frame, ${own.length} passes`;
     const g = svg('svg', { viewBox: `0 0 ${W} ${H}`, role: 'group',
       'aria-label': `Strong detections per pass, ${cap.textContent}` });
     for (const n of [0, peak]) {
@@ -469,7 +485,7 @@ async function loadSar(listing) {
     const now = new Date(clock).toISOString();
     barNow.innerHTML = `<b class="clock">${esc(now.slice(0, 10))} ${esc(now.slice(11, 13))}:00 UTC</b> `
       + `<span>last radar pass ${esc(h < 1 ? 'just now' : h < 48 ? `${h} h earlier` : `${Math.round(h / 24)} days earlier`)}`
-      + ` (${esc(label(p))}), saw ${esc(seen)}% of the box</span>`;
+      + ` (${esc(label(p))}), saw ${esc(seen)}% of the blue frame</span>`;
     bar.setAttribute('aria-valuetext', barNow.textContent);
     fadeSar(h);
   };
@@ -498,20 +514,23 @@ async function loadSar(listing) {
     current = id;
     picker.value = id;
     place();
-    // The lines above the map must not change height under the reader's thumb.
+    // The lines under the map must not change height under the reader's thumb.
     sarStatus.style.minHeight = `${sarStatus.offsetHeight}px`;
     // A read that fails must not leave another pass's circles under this
     // date, so the old ones go before the new ones are fetched.
     clearSar();
     saySar(`Radar: reading the pass of <b>${esc(label(p))}</b>…`);
-    if (passes.length > 1) drawHistory(passes, id, q => { play?.stop(); jump(q); });
+    if (passes.length > 1) drawHistory(passes, id, q => {
+      play?.stop();
+      jump(q);
+      document.getElementById('map').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
     try {
       const rows = await rowsFor(p);
       if (turn !== asked) return false;       // another pass was picked meanwhile
       const { counts, recur } = drawSar(rows, places);
       fadeSar(hoursOld());
       describePass(p, p.pass === newest.pass, passes, places, counts, recur);
-      map.invalidateSize();           // the text above the map changed height
       return true;
     } catch (e) {
       if (turn !== asked) return false;
@@ -605,21 +624,32 @@ function setMode(next) {
   if (old) {
     radar?.hide();
     liveLayer?.remove();
+    radarFrame.remove();
+    legend.remove();
     legend.addTo(map);
     replay.open().then(() => map.invalidateSize());
   } else {
     replay.close();
     liveLayer?.addTo(map);
+    radarFrame.addTo(map);
+    legend.remove();
+    legend.addTo(map);
     radar?.show();
   }
   map.invalidateSize();
 }
 document.addEventListener('themechange', () => {
   area.setStyle({ color: tone('#4aa8ff') });
+  radarFrame.setStyle({ color: tone('#4aa8ff') });
   if (liveLayer) { liveLayer.remove(); draw(liveVessels); }
   if (legend.getContainer?.()) { legend.remove(); legend.addTo(map); }
   if (mode === 'replay') replay.redraw(); else radar?.repaint();
 });
+// A link to the Japanese text opens it.
+const openJa = () => { if (location.hash === '#ja') document.getElementById('ja').open = true; };
+window.addEventListener('hashchange', openJa);
+document.querySelector('#lead a[href="#ja"]').addEventListener('click', () => { document.getElementById('ja').open = true; });
+openJa();
 document.getElementById('tab-radar').addEventListener('click', () => setMode('radar'));
 document.getElementById('tab-replay').addEventListener('click', () => setMode('replay'));
 

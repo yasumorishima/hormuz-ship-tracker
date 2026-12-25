@@ -209,7 +209,7 @@ class ReplayTest(unittest.TestCase):
         for phrase in ("History, not now", "Dubai, hardly ever the strait",
                        "not the route sailed", "not the same as gone",
                        "Circles in two passes are not matched",
-                       "nothing was observed then"):
+                       "nothing has been observed since"):
             self.assertIn(phrase, self.html)
 
     def test_the_dates_on_the_page_are_the_dates_in_the_file(self):
