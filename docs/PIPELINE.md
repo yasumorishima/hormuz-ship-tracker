@@ -320,9 +320,11 @@ position per vessel per hour, without speeds of 40 kn and more and without the
 false fix at 25.5516 N 55.3814 E. It is never drawn together with today's data.
 
 `docs/3d.html` shows the same two in 3D, with the same thresholds (`common.js`
-is shared). For the ships, height is time: the past six hours stand above each
-one, so a ship that stayed put is a pillar and one that moved is a slanted
-line. For the radar, height is the measured length. Movement between two hourly
+is shared). Only the land has height. Until 25 December time (ships)
+and length (radar) stood up as pillars, which readers could not make sense of on
+a map; now a ship's past six hours are a line on the water and a detection is a
+disc, wider for a longer object. The measured direction is not drawn: for a
+blob a few pixels long it would look like a heading. Movement between two hourly
 positions is drawn, not observed. three.js is served from `docs/vendor/`, so no
 second CDN has to stay up. The mountains are real heights (Copernicus DEM
 GLO-90) drawn four times too tall, from `docs/terrain.gz`, which

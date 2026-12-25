@@ -254,13 +254,19 @@ class View3dTest(unittest.TestCase):
         self.html = " ".join(self.raw.split())
         self.js = (ROOT / "docs" / "view3d.js").read_text(encoding="utf-8")
 
-    def test_the_page_says_what_height_means_and_what_is_not_observed(self):
-        for phrase in ("Height is time.", "History, not now", "hardly ever the strait",
+    def test_the_page_says_what_each_mark_is_and_what_is_not_observed(self):
+        for phrase in ("over the past six hours", "History, not now", "hardly ever the strait",
                        "is drawn, not observed", "not the same as gone",
-                       "not a ship count", "Height is its measured length",
+                       "not a ship count", "The bigger the disc, the longer the object",
                        "may still be a ship", "nothing was observed then",
-                       "four times their true height"):
+                       "four times their true height",
+                       "今の様子ではありません", "印の数は船の数ではありません"):
             self.assertIn(phrase, self.html)
+
+    def test_only_the_land_has_height(self):
+        """Time and length once stood up as pillars; nobody could read them."""
+        self.assertNotIn("Height is", self.html)
+        self.assertNotIn("HOUR_KM", self.js)
 
     def test_it_shares_the_radar_rules_with_the_map(self):
         """A second copy of the thresholds would drift."""

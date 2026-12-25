@@ -11,7 +11,7 @@
   connect-src 'self' https://huggingface.co https://*.hf.co https://cdn.jsdelivr.net;
   img-src 'self' data:;
   base-uri 'none'; form-action 'none';">
-<meta name="description" content="Ship movements off Dubai with time drawn as height, and Sentinel-1 radar detections in the Strait of Hormuz, in 3D.">
+<meta name="description" content="Ship movements off Dubai, and Sentinel-1 radar detections in the Strait of Hormuz, in 3D.">
 <script src="theme.js"></script>
 <style>
   :root { --bg: #0f1419; --panel: #171e26; --line: #2a3642; --ink: #e6edf3; --dim: #93a4b5;
@@ -46,22 +46,29 @@
   .scale i { position: absolute; top: 0; width: 2px; height: 6px; margin-left: -1px; background: var(--ink); }
   #now { min-height: 1.5em; font-variant-numeric: tabular-nums; }
   #now b { font-size: 17px; margin-right: 6px; }
-  #stage { position: relative; flex: 1; min-height: 300px; overflow: hidden; background: var(--sea); }
+  #stage { position: relative; flex: 1 0 auto; height: 66vh; min-height: 300px; overflow: hidden; background: var(--sea); }
   #stage canvas { display: block; touch-action: none; }
   #card, #key { position: absolute; background: var(--glass); border: 1px solid var(--line);
     border-radius: 6px; padding: 8px 10px; font-size: 12px; line-height: 1.6; pointer-events: none; }
   #card { left: 10px; top: 10px; max-width: min(280px, 80%); }
   #key { right: 10px; bottom: 10px; }
+  #key hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
   #key i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
   #trouble { position: absolute; inset: 0; margin: auto; height: fit-content; padding: 0 24px; text-align: center; }
   footer { padding: 8px 16px; background: var(--panel); border-top: 1px solid var(--line);
     color: var(--dim); font-size: 12px; }
   footer p { margin: 0 0 4px; max-width: 120ch; }
   footer strong { color: var(--ink); }
+  footer h2 { margin: 4px 0; font-size: 14px; color: var(--ink); }
+  footer section, footer details { max-width: 120ch; font-size: 13px; line-height: 1.55; }
+  footer dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 6px 0; }
+  footer dt { font-weight: 600; color: var(--ink); } footer dd { margin: 0; }
+  footer summary { padding: 6px 0; color: var(--accent); cursor: pointer; }
+  .credit { font-size: 11px; }
   @media (max-width: 640px) { .wide { display: none; } .narrow { display: inline; } header { padding: 8px 12px; }
     h1 { margin-right: 8px; font-size: 15px; } #theme { margin-left: 8px; }
     .row { gap: 6px; clear: both; } .row button { padding: 5px 8px; font-size: 13px; }
-    #now { min-height: 3.6em; } #key { font-size: 11px; line-height: 1.45; padding: 6px 8px; } #stage { min-height: 58vh; } }
+    #now { min-height: 3.6em; } #key { font-size: 11px; line-height: 1.45; padding: 6px 8px; } #stage { height: 58vh; } }
   /* A phone on its side: two rows of controls, the scene takes the rest. */
   @media (max-height: 480px) and (orientation: landscape) {
     .wide { display: none; } .narrow { display: inline; }
@@ -101,24 +108,60 @@
   <p id="trouble" hidden></p>
 </div>
 <footer>
-  <p id="note-ships">
-    <strong>Height is time.</strong> Each ship sits on the sea, and its past six hours rise above it:
-    a straight pillar is a ship that stayed put, a slanted line is one that moved.
-    <strong>History, not now</strong>: AIS from 14 March to 11 April 2026, off Dubai, hardly ever the strait.
-    One position per vessel per hour was kept; the movement between two of them is drawn, not observed.
-    A vessel that disappears was not heard, which is not the same as gone.
-  </p>
-  <p id="note-radar" hidden>
-    Each pillar is a bright object the size of a vessel in one Sentinel-1 radar image, 3 km or more from
-    shore: <strong>not a ship count</strong>. <strong>Height is its measured length</strong>, not how tall it is.
-    Orange ones recur in the same place: a structure or an anchorage, where the one shown may still be a ship.
-    A pass is one instant every day or two and sees part of the box; between passes the pillars
-    stay and fade, because nothing was observed then.
-  </p>
-  <p>Drag to turn, pinch or scroll to zoom, two fingers or right-drag to move, tap an object for details.
-  <span id="relief-note"><strong>Mountains are drawn four times their true height</strong>, on a scale of their own: do
-  not measure ships or pillars against them, and turn the view to see behind them. Land within a kilometre or two of
-  the sea (about four, away from the strait) is drawn flat, cliffs included.</span> Coastline: Natural Earth. AIS via aisstream.io. Radar: contains modified Copernicus Sentinel
+  <section id="note-ships">
+    <h2>What you are looking at: ships off Dubai, hour by hour</h2>
+    <p>Ships broadcast their position by radio (AIS). This replays what was received from 14 March to 11 April 2026.
+    <strong>History, not now</strong>, and off Dubai: hardly ever the strait.</p>
+    <dl>
+      <dt>Arrow</dt><dd>A ship on the move, pointing the way it went. The colour is the type of ship.</dd>
+      <dt>Disc</dt><dd>A ship that stayed where it was: in port or at anchor.</dd>
+      <dt>Line</dt><dd>Where that ship was over the past six hours. The fainter, the longer ago.</dd>
+    </dl>
+    <p>One position per ship per hour was kept; the movement between two of them is drawn, not observed. A ship that
+    disappears was not heard, which is not the same as gone.</p>
+  </section>
+  <section id="note-radar" hidden>
+    <h2>What you are looking at: what a radar satellite saw</h2>
+    <p>A Sentinel-1 satellite passes every day or two and takes one radar image. This shows the bright objects in it
+    that are the size of a vessel and 3 km or more from shore.</p>
+    <dl>
+      <dt>Disc</dt><dd>One such object. <strong>The bigger the disc, the longer the object.</strong> It may be a ship or
+      something else, so this is <strong>not a ship count</strong>.</dd>
+      <dt>Orange disc</dt><dd>Seen in the same place again and again: a structure or an anchorage, where the one shown
+      may still be a ship.</dd>
+      <dt>Blue frame</dt><dd>The area that is searched. One pass may see only part of it; the line above the picture
+      says how much.</dd>
+    </dl>
+    <p>Between passes the discs stay and fade, because nothing was observed then.</p>
+  </section>
+  <p>Drag to turn, pinch or scroll to zoom, two fingers or right-drag to move. <strong>Tap an arrow or a disc for its
+  details.</strong> Arrows and discs are drawn far larger than life, so that they can be seen.</p>
+  <p id="relief-note"><strong>Mountains are drawn four times their true height</strong>; turn the view to see behind
+  them. Land within a kilometre or two of the sea (about four, away from the strait) is drawn flat, cliffs included.</p>
+  <details lang="ja">
+    <summary>日本語の説明</summary>
+    <h2>船の動き（Ship movements）</h2>
+    <p>船が電波で知らせる位置（AIS）のうち、2026 年 3 月 14 日〜4 月 11 日に受信できたものの再生です。今の様子ではありません。
+    場所はドバイ沖で、海峡はほとんど写っていません。</p>
+    <dl>
+      <dt>矢印</dt><dd>動いている船。先が進んだ向き、色が船の種類です。</dd>
+      <dt>丸い印</dt><dd>その場にとどまっていた船（港や錨地）。</dd>
+      <dt>線</dt><dd>その船が過去 6 時間に通った所。薄いほど昔です。</dd>
+    </dl>
+    <p>位置は 1 隻につき 1 時間に 1 点だけで、その間の動きは補って描いています。消えた船は、受信できなかっただけかもしれません。</p>
+    <h2>レーダー（Radar）</h2>
+    <p>1〜2 日に 1 回通る衛星 Sentinel-1 のレーダー画像から、岸から 3km 以上離れた、船くらいの大きさの明るい物を示します。</p>
+    <dl>
+      <dt>丸い印</dt><dd>写った物 1 つ。大きいほど長い物です。船とは限らないので、印の数は船の数ではありません。</dd>
+      <dt>オレンジの印</dt><dd>何度も同じ場所に写る物。海上の施設か錨地と考えられ、写っているのは船かもしれません。</dd>
+      <dt>青い枠</dt><dd>調べている範囲。1 回の通過で見えるのは、その一部のこともあります。</dd>
+    </dl>
+    <p>次の通過までは観測がないので、印を残したまま薄くしていきます。</p>
+    <h2>共通</h2>
+    <p>指 1 本で回す、2 本で拡大・移動。矢印や印をタップすると詳細が出ます。矢印と印は、見えるように実物よりずっと大きく描いています。
+    山の高さは実際の 4 倍で、海のすぐそばの陸は崖も平らに描いています。</p>
+  </details>
+  <p class="credit">Coastline: Natural Earth. AIS via aisstream.io. Radar: contains modified Copernicus Sentinel
   data (2026); water mask ESA WorldCover 10m v200, CC BY 4.0. Mountains: produced using Copernicus WorldDEM-90 ©
   DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018 provided under COPERNICUS by the European Union
   and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do

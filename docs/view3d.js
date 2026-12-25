@@ -1,5 +1,6 @@
-// The 3D view. Two scenes over one coastline: the 2026-03/04 ship archive with
-// time drawn as height, and the last thirty days of radar passes. The data and
+// The 3D view. Two scenes over one coastline: the 2026-03/04 ship archive, and
+// the last thirty days of radar passes. Only the land has height: what is on
+// the sea lies on the sea. The data and
 // the rules for what is shown come from common.js, the same as the 2D map.
 
 import * as THREE from './vendor/three-0.170.0.js';
@@ -13,15 +14,14 @@ const bar = $('clock');
 const now = $('now');
 
 const TRAIL_HOURS = 6;
-const HOUR_KM = 3.5;              // how high one hour of the past stands
-const LENGTH_KM = 0.03;           // height of a radar pillar per metre of length
+const BLIP = m => 0.8 + 0.005 * m;  // radius of a radar mark for a length in metres
 const RELIEF = 4;                 // the land's height, times the true one
 const ROUGH = 0.4;                // how far, in scene units, a slope may be off (100 m)
 const TOP_M = 4500;               // what a byte of terrain.gz counts up to
 const RADAR_DAYS = 30;
 const MOVED_KM = 0.5;             // less than this in an hour is staying put
 const MAX_SHIPS = 400;
-const MAX_PILLARS = 1500;
+const MAX_BLIPS = 1500;
 
 // Kilometres east and south of a point between Dubai and the strait. Flat is
 // good enough: the scene is about three degrees across.
@@ -328,13 +328,16 @@ const ships = new THREE.Group();
 const hull = new THREE.ConeGeometry(0.7, 3, 10).rotateX(Math.PI / 2);     // points along +z
 const moving = many(hull, MAX_SHIPS);
 const still = many(new THREE.CylinderGeometry(0.75, 0.75, 0.8, 14), MAX_SHIPS);
-const trail = many(new THREE.CylinderGeometry(0.16, 0.16, 1, 6), MAX_SHIPS * TRAIL_HOURS, { opacity: 0.75 });
+const trail = many(new THREE.CylinderGeometry(0.2, 0.2, 1, 6), MAX_SHIPS * TRAIL_HOURS);
 ships.add(trail, moving, still);
+
+const faded = new THREE.Color();
+const sea = themed({ color: new THREE.Color(tone(SEA)) }, SEA).color;
 
 const shipView = {
   group: ships, note: 'note-ships', data: null, at: 0,
-  eye: [X(54.8), 42, Z(24.62)], look: [X(55.12), 6, Z(25.3)],
-  key: () => TYPES.map(t => `<i style="background:${t.colour}"></i>${t.name}`).join('<br>'),
+  eye: [X(54.8), 42, Z(24.62)], look: [X(55.12), 0, Z(25.3)],
+  key: () => `${TYPES.map(t => `<i style="background:${t.colour}"></i>${t.name}`).join('<br>')}<span class="wide"><hr>Arrow: moving<br>Disc: staying put<br>Line: its past 6 hours</span>`,
   async load() {
     const r = await fetch('replay.json');
     if (!r.ok) throw new Error(`the archive returned ${r.status}`);
@@ -371,21 +374,23 @@ const shipView = {
         pos.set(here[0], 0.4, here[1]);
         put(still, colour, info);
       }
-      // The past stands above the ship, one step an hour.
-      let from = [here[0], 0.6, here[1]]; let last = r;
+      // Where it came from, on the water, fading with age.
+      let from = here; let last = r; let drawn = r;
       for (let k = 0; k < TRAIL_HOURS; k += 1) {
         const past = k === 0 ? r : this.byShip[h - k]?.get(r[0]);
         if (!joins(last, past)) break;
-        const to = [X(past[2]), 0.6 + (part + k) * HOUR_KM, Z(past[1])];
-        dir.set(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+        last = past;
+        if (k > 0 && km(drawn, past) < MOVED_KM) continue;     // the jitter of a ship at rest
+        const to = [X(past[2]), Z(past[1])];
+        dir.set(to[0] - from[0], 0, to[1] - from[1]);
         const long = dir.length();
         if (long > 0.01) {
           quat.setFromUnitVectors(UP, dir.divideScalar(long));
-          pos.set((from[0] + to[0]) / 2, (from[1] + to[1]) / 2, (from[2] + to[2]) / 2);
+          pos.set((from[0] + to[0]) / 2, 0.25, (from[1] + to[1]) / 2);
           size.set(1, long, 1);
-          put(trail, colour, info);
+          put(trail, faded.set(colour).lerp(sea, 0.65 * k / TRAIL_HOURS), info);
         }
-        from = to; last = past;
+        from = to; drawn = past;
       }
     }
     finish(moving, still, trail);
@@ -400,8 +405,10 @@ const shipView = {
 // --------------------------------------------------------------- the radar --
 
 const radar = new THREE.Group();
-const pillars = many(new THREE.CylinderGeometry(0.45, 0.45, 1, 10), MAX_PILLARS);
-radar.add(pillars);
+// Round, and its size the length: the measured direction of something a few
+// pixels long would look like a heading.
+const blips = many(new THREE.CylinderGeometry(0.75, 1, 1, 18), MAX_BLIPS);
+radar.add(blips);
 {
   const [[s, w], [n, e]] = SAR_BOX;
   const at = [[w, s], [e, s], [e, n], [w, n], [w, s]].map(([lon, lat]) => [X(lon), 0.6, Z(lat)]);
@@ -411,7 +418,7 @@ radar.add(pillars);
   // Over the mountains too: broken off at a slope it would look like its end.
   const box = new THREE.LineSegments(g, themed(new THREE.LineBasicMaterial({ color: tone('#4aa8ff'),
     depthTest: false, transparent: true, opacity: 0.8 }), '#4aa8ff'));
-  box.renderOrder = -1;                // but behind the pillars
+  box.renderOrder = -1;                // but behind the marks
   radar.add(box);
 }
 
@@ -419,7 +426,7 @@ const radarView = {
   group: radar, note: 'note-radar', at: 0, shown: null, drawn: null,
   eye: [X(56.5), 140, Z(24.55)], look: [X(56.5), 0, Z(26.25)],
   key: () => `<i style="background:${tone('#f2f5f8')}"></i>Radar detection<br>`
-    + `<i style="background:${recurColour()}"></i>Recurs in the same place`,
+    + `<i style="background:${recurColour()}"></i>Recurs in the same place<span class="wide"><hr>Bigger disc: longer object</span>`,
   async load() {
     const listing = await listAll(TREE);
     [this.passes, this.places] = await Promise.all([readPasses(listing), readPlaces(listing)]);
@@ -438,36 +445,35 @@ const radarView = {
     const t = this.t0 + this.at * HOUR;
     const p = this.passes.filter(q => Date.parse(q.when) <= t + 1000).pop() || this.passes[0];
     const old = Math.max(0, (t - Date.parse(p.when)) / HOUR);
-    pillars.material.opacity = Math.max(0.3, 1 - 0.7 * old / 72);
+    blips.material.opacity = Math.max(0.3, 1 - 0.7 * old / 72);
     const when = new Date(t).toISOString();
     const ago = old < 1 ? 'just now' : old < 48 ? `${Math.round(old)} h earlier` : `${Math.round(old / 24)} days earlier`;
     now.innerHTML = `<b>${esc(when.slice(0, 10))} ${esc(when.slice(11, 13))}:00 UTC</b> `
       + `${esc(p.strong)} strong detections in the last radar pass, ${esc(ago)} (${esc(label(p))}), `
-      + `which saw ${esc(Math.min(100, Math.round(p.covered * 100)))}% of the box`;
+      + `which saw ${esc(Math.min(100, Math.round(p.covered * 100)))}% of the blue frame`;
     dirty = true;
     if (this.shown === p.pass) return this.reading;
     this.shown = p.pass;
-    pillars.count = 0;                   // never another pass's pillars under this date
+    blips.count = 0;                   // never another pass's marks under this date
     this.reading = rowsFor(p).then(rows => {
       if (this.shown !== p.pass) return;
-      pillars.count = 0;
+      blips.count = 0;
       for (const r of rows) {
         if (!r.vessel_sized || r.latitude === null || r.longitude === null) continue;
         if (Number(r.dist_to_land_km) < SAR_MIN_SHORE_KM || !(Number(r.snr) > SAR_MIN_SNR)) continue;
         const place = this.places && nearestPlace(this.places, r.latitude, r.longitude);
         const metres = Number(r.length_m);
-        const tall = metres * LENGTH_KM;
         quat.identity();
-        pos.set(X(r.longitude), tall / 2, Z(r.latitude));
-        size.set(1, tall, 1);
-        put(pillars, place ? recurColour() : tone('#f2f5f8'), {
+        pos.set(X(r.longitude), 0.4, Z(r.latitude));
+        size.set(BLIP(metres), 0.8, BLIP(metres));
+        put(blips, place ? recurColour() : tone('#f2f5f8'), {
           name: place ? 'Recurs in the same place: a structure or an anchorage; may still be a ship'
             : 'Radar detection: a bright object of vessel size, not an identified ship',
           rows: [['Length', `about ${Math.round(metres)} m`], ['SNR', Number(r.snr).toFixed(1)],
             ['From shore', `${Number(r.dist_to_land_km).toFixed(1)} km`]] });
       }
-      finish(pillars);
-      stage.dataset.pillars = pillars.count;
+      finish(blips);
+      stage.dataset.blips = blips.count;
       const next = this.passes[this.passes.indexOf(p) + 1];
       if (next) rowsFor(next).catch(() => {});   // read ahead
     }).catch(e => {
@@ -581,7 +587,7 @@ renderer.domElement.addEventListener('pointerup', e => {
   for (const [dx, dy] of [[0, 0], [6, 0], [-6, 0], [0, 6], [0, -6], [11, 0], [-11, 0], [0, 11], [0, -11]]) {
     ray.setFromCamera(new THREE.Vector2(2 * (e.clientX + dx - box.left) / box.width - 1,
       1 - 2 * (e.clientY + dy - box.top) / box.height), camera);
-    [hit] = ray.intersectObjects(view === shipView ? [moving, still, trail] : [pillars]);
+    [hit] = ray.intersectObjects(view === shipView ? [moving, still, trail] : [blips]);
     if (hit) break;
   }
   if (hit) {                           // not through a mountain
@@ -612,7 +618,7 @@ document.addEventListener('themechange', () => {
   for (const [colour, dark] of painted) colour.set(tone(dark));
   paintRelief();
   $('key').innerHTML = view.key();
-  radarView.shown = null;               // its pillars carry the old colours
+  radarView.shown = null;               // its marks carry the old colours
   if (!bar.disabled) view.draw();
   dirty = true;
 });
