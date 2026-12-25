@@ -323,7 +323,10 @@ false fix at 25.5516 N 55.3814 E. It is never drawn together with today's data.
 is shared). Only the land has height. Until 25 December time (ships)
 and length (radar) stood up as pillars, which readers could not make sense of on
 a map; now a ship's past six hours are a line on the water and a detection is a
-disc, wider for a longer object. The measured direction is not drawn: for a
+disc, wider for a longer object. Marks shrink on the map as the reader zooms in
+and have an edge: on the pass of 2026-12-18 (226 discs) the centre of 109 was
+covered by another at the opening view and of 95 close to Bandar Abbas; now
+19 and none. The measured direction is not drawn: for a
 blob a few pixels long it would look like a heading. Movement between two hourly
 positions is drawn, not observed. three.js is served from `docs/vendor/`, so no
 second CDN has to stay up. The mountains are real heights (Copernicus DEM

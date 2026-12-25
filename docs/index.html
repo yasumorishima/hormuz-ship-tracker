@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Strait of Hormuz — AIS monitor</title>
+<title>Strait of Hormuz — ships and radar</title>
 <!-- 'wasm-unsafe-eval', not 'unsafe-eval': hyparquet-compressors decodes
      snappy through a WebAssembly module (hysnappy), which this policy blocked
      outright until the narrow directive was here. It permits WebAssembly and
@@ -23,29 +23,41 @@
   :root {
     --bg: #0f1419; --panel: #171e26; --line: #2a3642;
     --ink: #e6edf3; --dim: #93a4b5; --accent: #4aa8ff; --warn: #ffb648;
-    --sea: #0a1a27; --on: #16304a; --note: #241d0f; --note-ink: #f0dcbb; --glass: #171e26e6; color-scheme: dark; }
+    --sea: #0a1a27; --again: #e9a23b; --on: #16304a; --note: #241d0f; --note-ink: #f0dcbb; --glass: #171e26e6; color-scheme: dark; }
   :root[data-theme="light"] { color-scheme: light;
     --bg: #f4f7fa; --panel: #ffffff; --line: #c9d4de; --ink: #16212c; --dim: #51616f;
-    --accent: #0b62b8; --warn: #c77700; --sea: #d3e4f1; --on: #dcebfa; --note: #fff4dd;
+    --accent: #0b62b8; --warn: #c77700; --sea: #d3e4f1; --again: #c25700; --on: #dcebfa; --note: #fff4dd;
     --note-ink: #4a3608; --glass: #ffffffe6; }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
     font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  body { display: flex; flex-direction: column; }
   header { padding: 10px 16px; background: var(--panel);
     border-bottom: 1px solid var(--line); }
   h1 { margin: 0 0 2px; font-size: 16px; font-weight: 600; letter-spacing: .01em; }
   h1 span { color: var(--dim); font-weight: 400; }
-  #status { color: var(--dim); }
+  #lead { margin: 0; color: var(--dim); }
+  #lead strong { color: var(--ink); }
   #status b, #sar-status b { color: var(--ink); font-weight: 600; }
-  #sar-status { color: var(--dim); }
-  .caveat { margin-top: 6px; padding: 6px 10px; border-left: 3px solid var(--warn);
-    background: var(--note); color: var(--note-ink); font-size: 13px; }
+  #about { scroll-margin-top: 8px; padding: 4px 16px 12px; background: var(--panel); border-top: 1px solid var(--line); color: var(--dim); }
+  #about section, #about > details { max-width: 110ch; }
+  #about h2 { margin: 16px 0 4px; font-size: 15px; color: var(--ink); }
+  #about h3 { margin: 10px 0 2px; font-size: 14px; color: var(--ink); }
+  #about p { margin: 4px 0; } #about strong { color: var(--ink); }
+  #about ul { margin: 4px 0; padding-left: 20px; } #about li { margin: 4px 0; }
+  #about dl { display: grid; grid-template-columns: fit-content(11em) 1fr; gap: 6px 14px; margin: 6px 0; }
+  #about dt { color: var(--ink); font-weight: 600; } #about dd { margin: 0; }
+  #about dt i { display: inline-block; width: 16px; margin-right: 8px; vertical-align: middle; }
+  .ship { height: 10px; border-radius: 50%; background: var(--accent); max-width: 10px; margin-left: 3px; margin-right: 11px !important; }
+  .ring { height: 12px; border-radius: 50%; border: 2px solid var(--ink); max-width: 12px; margin-left: 2px; margin-right: 10px !important; }
+  .again { border-color: var(--again); }
+  .frame { height: 12px; border: 2px solid var(--accent); } .dashed { border-style: dashed; border-width: 1px; }
+  .track { height: 0; border-top: 3px solid var(--accent); }
+  #about > details { margin-top: 12px; } #about summary, .folds summary { padding: 6px 0; color: var(--accent); cursor: pointer; }
   a { color: var(--accent); }
-  #map { flex: 1; min-height: 420px; background: var(--sea); }
+  #map { height: 68vh; min-height: 400px; background: var(--sea); }
   footer { padding: 8px 16px; background: var(--panel); border-top: 1px solid var(--line);
     color: var(--dim); font-size: 12px; }
-  #time, #history-more { padding: 8px 16px; background: var(--panel);
+  #time { padding: 8px 16px; background: var(--panel);
     border-bottom: 1px solid var(--line); }
   [hidden] { display: none !important; }
   #theme { float: right; margin-left: 12px; font: inherit; font-size: 13px; color: var(--ink); cursor: pointer;
@@ -72,8 +84,8 @@
   .now { min-height: 1.5em; margin: 2px 0 6px; font-variant-numeric: tabular-nums; }
   .check { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; }
   /* The archive is on the map: nothing about today may stand beside it. */
-  .replaying #status, .replaying #sar-status, .replaying #sar-caveat, .replaying #caveat,
-  .replaying #history, .replaying #history-more, .replaying #layers { display: none; }
+  .replaying .live, .replaying #history, .replaying #history-more, .replaying #layers,
+  body:not(.replaying) .old { display: none; }
   .hint { margin: 6px 0 0; color: var(--dim); font-size: 12px; max-width: 110ch; }
   .pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .pick select, .pick button { font: inherit; color: var(--ink); background: var(--bg);
@@ -110,53 +122,139 @@
     padding: 8px 10px; color: var(--ink); font-size: 12px; line-height: 1.7; }
   .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%;
     margin-right: 6px; vertical-align: middle; }
+  .legend hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
   .leaflet-control-layers { background: var(--panel); color: var(--ink);
     border: 1px solid var(--line); }
-  #layers { padding: 8px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
   #layers[hidden] { display: none; }
-  #layers summary { cursor: pointer; color: var(--accent); }
   #layers .leaflet-control-layers { float: none; margin: 6px 0 0; border: 0; box-shadow: none;
     padding: 0; }
   #layers label { display: block; padding: 5px 0; }
   @media (max-width: 640px) { #pass { order: 1; width: 100%; } .check { order: 2; }
-    #map { min-height: 55vh; } .now { min-height: 3.6em; } #pass-now { min-height: 5.4em; } }
-  @media (max-width: 640px) { h1 { font-size: 15px; } header { padding: 8px 12px; } }
+    #map { height: 60vh; min-height: 300px; } .now { min-height: 3.6em; } #pass-now { min-height: 4em; } }
+  .narrow { display: none; }
+  .folds { display: flex; flex-wrap: wrap; gap: 0 24px; }
+  .folds details[open] { flex-basis: 100%; }
+  @media (max-width: 640px) { #about dl { grid-template-columns: fit-content(7.5em) 1fr; gap: 6px 10px; } .wide { display: none; } .narrow { display: inline; } h1 { font-size: 15px; } header { padding: 8px 12px; } }
 </style>
 </head>
 <body>
 <header>
   <button type="button" id="theme">Light mode</button>
-  <h1>Strait of Hormuz <span>— AIS monitor</span></h1>
-  <div id="status">Loading positions from the dataset…</div>
-  <div id="sar-status">Loading radar detections…</div>
-  <div class="caveat" id="caveat">
-    These are <strong>samples, not tracks</strong>. The collector opens the AIS
-    stream for 30&nbsp;minutes a few times a day (3&nbsp;minutes until
-    22&nbsp;December 2026); the gaps between
-    windows are not observed, and shore-based receivers do not cover the middle
-    of the strait. An absent vessel is unknown, not absent.
-    <a href="https://github.com/yasumorishima/hormuz-ship-tracker/blob/master/docs/PIPELINE.md">How this is collected</a>
-  </div>
-  <div class="caveat" id="sar-caveat">
-    Radar circles are <strong>not ships</strong>: they are bright objects the
-    size of a vessel in one Sentinel-1 image. A pass comes about
-    <strong>once every two days</strong> and is
-    <strong>one instant, not a track</strong>.
-    Within 1&nbsp;km of the shore, terrain laid over by the radar is mixed
-    with real hulls, so that band is off by default, and so are the weak
-    detections further out, most of which the radar's second channel does not
-    confirm. Some of the strong ones out at sea
-    <strong>recur in the same place</strong> pass after pass: anchorages,
-    platforms, or artefacts of the radar's viewing angle. Those drawn in
-    orange sit where a strong detection has come back in ten or more passes,
-    seen from more than one angle; checked against optical images, such spots
-    are mostly platforms and sometimes anchorages, where the one shown may
-    still be a ship. A pass sees only part of the box; where it did not look is
-    unobserved, not empty. None of them is matched to an AIS identity.
-  </div>
+  <h1>Strait of Hormuz <span class="wide">— ships and radar</span></h1>
+  <p id="lead">Ships heard by radio, and what a radar satellite saw.
+    <strong>Samples, not live traffic; radar circles are not ships.</strong>
+    <a href="#about">What the marks mean</a> · <a href="#ja">日本語の説明</a></p>
 </header>
+<section id="time" aria-label="Move through time">
+  <div class="tabs" role="group" aria-label="What to move through">
+    <button type="button" id="tab-radar" aria-pressed="true"><span class="wide">Radar, by date</span><span class="narrow">Radar</span></button>
+    <button type="button" id="tab-replay" aria-pressed="false"><span class="wide">Ship movements, by hour (Mar–Apr 2026)</span><span class="narrow">Ships, Mar–Apr</span></button>
+    <a class="tab" href="3d.html"><span class="wide">See it in 3D</span><span class="narrow">3D</span></a>
+  </div>
+  <div id="history" hidden>
+    <div class="slide">
+      <button type="button" id="play">▶ Play</button>
+      <div class="time"><input type="range" id="clock" min="0" value="0" step="1" aria-label="Date and time">
+        <div class="scale" id="scale" aria-hidden="true"></div></div>
+    </div>
+    <div class="now" id="pass-now"></div>
+    <div class="folds">
+    <details class="more"><summary>Period and passes</summary>
+    <div class="pick">
+      <select id="period" aria-label="Period on the slider">
+        <option value="7">Last 7 days</option>
+        <option value="30" selected>Last 30 days</option>
+        <option value="0">Everything</option>
+      </select>
+      <button type="button" id="older">Previous pass</button>
+      <select id="pass" aria-label="Radar pass"></select>
+      <button type="button" id="newer">Next pass</button>
+      <label class="check"><input type="checkbox" id="same-track"> Same satellite track only</label>
+    </div>
+    <p class="hint">Radar sees one instant every day or two: the small marks under the slider. "Same satellite track
+      only" keeps to passes that see the same water, so that you compare like with like.</p>
+    </details>
+    <details id="layers" hidden><summary>Radar layers</summary></details>
+    </div>
+  </div>
+  <div id="replay" hidden>
+    <div class="slide">
+      <button type="button" id="replay-play">▶ Play</button>
+      <div class="time"><input type="range" id="hours" min="0" max="695" value="0" step="1" aria-label="Date and time">
+        <div class="scale" id="replay-scale" aria-hidden="true"></div></div>
+    </div>
+    <div class="now" id="replay-now"></div>
+    <div class="pick">
+      <button type="button" id="hour-back">−1 hour</button>
+      <button type="button" id="hour-on">+1 hour</button>
+    </div>
+    <p class="hint" id="replay-note" hidden><strong>History, not now</strong>: 14&nbsp;March to 11&nbsp;April 2026,
+      off <strong>Dubai, hardly ever the strait</strong>.</p>
+  </div>
+</section>
+<div id="map"></div>
+<main id="about">
+  <section class="live">
+    <h2>What is on the map now</h2>
+    <p id="status">Loading positions from the dataset…</p>
+    <p id="sar-status">Loading radar detections…</p>
+  </section>
+  <section class="live">
+    <h2>What the marks mean</h2>
+    <dl>
+      <dt><i class="ship"></i>Filled dot</dt><dd><strong>A ship</strong> that said by radio (AIS) where it was. The
+        colour is its type. There are only a few, mostly off Dubai. They are always the latest collected,
+        whatever date the slider shows.</dd>
+      <dt><i class="ring"></i>Open circle</dt><dd><strong>Something the size of a ship in a radar image</strong> from the
+        Sentinel-1 satellite. It may be a ship or something else, so radar circles are <strong>not ships</strong>, and
+        their number is not a number of ships. None of them is matched to an AIS identity.</dd>
+      <dt><i class="ring again"></i>Orange circle</dt><dd>Radar has seen something strong here in ten or more passes, from
+        more than one angle. Checked against optical images, such spots are mostly platforms and sometimes anchorages,
+        where the one shown may still be a ship.</dd>
+      <dt><i class="frame"></i>Blue frame</dt><dd>The area searched by radar. One pass sees only part of it; where it did
+        not look is unobserved, not empty.</dd>
+      <dt><i class="frame dashed"></i>Dashed frame</dt><dd>The area in which ships' radio is listened for. It takes in the whole Gulf: zoom
+        out to see it.</dd>
+      <dt>Fading</dt><dd>Circles stay where the satellite saw them and grow fainter until the next pass, because
+        nothing has been observed since.</dd>
+      <dt>Small marks under the slider</dt><dd>One for each radar pass.</dd>
+      <dt>Grey, khaki and brown circles</dt><dd>Weaker detections, or ones nearer the shore. They are off until you
+        switch them on under "Radar layers", because fewer of them can be trusted.</dd>
+    </dl>
+    <p>Tap a dot or a circle for its details.</p>
+  </section>
+  <section class="live">
+    <h2>What to keep in mind</h2>
+    <h3>Ships by radio</h3>
+    <p>These are <strong>samples, not tracks</strong>. The collector listens for 30&nbsp;minutes a few times a day
+      (3&nbsp;minutes until 22&nbsp;December 2026). What happens between is not observed, and receivers on shore do not
+      cover the middle of the strait. An absent vessel is unknown, not absent.
+      <a href="https://github.com/yasumorishima/hormuz-ship-tracker/blob/master/docs/PIPELINE.md">How this is collected</a></p>
+    <h3>Radar</h3>
+    <ul>
+      <li>A pass comes about <strong>once every two days</strong> and is <strong>one instant, not a track</strong>.
+        Circles in two passes are not matched to each other.</li>
+      <li>Circles also come and go because the satellite looked elsewhere.</li>
+      <li>Only strong detections 3&nbsp;km or more from shore are shown at first. Within 1&nbsp;km of the shore, hills
+        displaced by the radar are mixed with real hulls. Most weak detections are not confirmed by the radar's second
+        channel. Nearer and weaker ones can be switched on in the list of radar layers.</li>
+      <li>Some of the strong ones out at sea <strong>recur in the same place</strong> pass after pass: anchorages,
+        platforms, or artefacts of the radar's viewing angle.</li>
+    </ul>
+  </section>
+  <section class="old">
+    <h2>What the marks mean: ship movements, hour by hour</h2>
+    <p>Ships say by radio (AIS) where they are. This replays what was received from 14&nbsp;March to 11&nbsp;April 2026,
+      the only weeks it was collected round the clock.</p>
+    <dl>
+      <dt><i class="ship"></i>Dot</dt><dd>A ship, at the last position heard in that hour. The colour is its type.</dd>
+      <dt><i class="track"></i>Line</dt><dd>Joins its positions of up to three earlier hours, fainter with age. It is not
+        the route sailed.</dd>
+    </dl>
+    <p>A vessel that disappears was not heard, which is not the same as gone. Tap a dot for its details.</p>
+  </section>
 <details id="history-more" hidden>
-  <summary>How the count has changed, pass by pass</summary>
+  <summary>How the radar count has changed, pass by pass</summary>
   <p>
     Strong vessel-sized detections 3&nbsp;km or more from shore, orange ones
     included. <strong>Not a ship count.</strong> Compare passes within one
@@ -170,61 +268,43 @@
   <div id="history-charts"></div>
   <p id="history-tip" aria-live="polite"></p>
 </details>
-<details id="layers" hidden><summary>Radar layers</summary></details>
-<section id="time" aria-label="Move through time">
-  <div class="tabs" role="group" aria-label="What to move through">
-    <button type="button" id="tab-radar" aria-pressed="true">Radar, by date</button>
-    <button type="button" id="tab-replay" aria-pressed="false">Ship movements, by hour (Mar–Apr 2026)</button>
-    <a class="tab" href="3d.html">See it in 3D</a>
-  </div>
-  <div id="history" hidden>
-    <div class="slide">
-      <button type="button" id="play">▶ Play</button>
-      <div class="time"><input type="range" id="clock" min="0" value="0" step="1" aria-label="Date and time">
-        <div class="scale" id="scale" aria-hidden="true"></div></div>
-    </div>
-    <div class="now" id="pass-now"></div>
-    <div class="pick">
-      <select id="period" aria-label="Period on the slider">
-        <option value="7">Last 7 days</option>
-        <option value="30" selected>Last 30 days</option>
-        <option value="0">Everything</option>
-      </select>
-      <button type="button" id="older">Previous pass</button>
-      <select id="pass" aria-label="Radar pass"></select>
-      <button type="button" id="newer">Next pass</button>
-      <label class="check"><input type="checkbox" id="same-track"> Same satellite track only</label>
-    </div>
-    <p class="hint">
-      The slider moves through time. Radar sees one instant every day or two (the
-      small marks), so between passes the circles stay where they were and
-      <strong>fade</strong>: nothing was observed then. Tracks see different parts of
-      the box, so circles also come and go because the satellite looked elsewhere;
-      tick the box to compare like with like. Circles in two passes are not matched
-      to each other.
-    </p>
-  </div>
-  <div id="replay" hidden>
-    <div class="slide">
-      <button type="button" id="replay-play">▶ Play</button>
-      <div class="time"><input type="range" id="hours" min="0" max="695" value="0" step="1" aria-label="Date and time">
-        <div class="scale" id="replay-scale" aria-hidden="true"></div></div>
-    </div>
-    <div class="now" id="replay-now"></div>
-    <div class="pick">
-      <button type="button" id="hour-back">−1 hour</button>
-      <button type="button" id="hour-on">+1 hour</button>
-    </div>
-    <p class="hint" id="replay-note" hidden>
-      <strong>History, not now</strong>: AIS from 14&nbsp;March to 11&nbsp;April 2026, the
-      only weeks it was collected round the clock. The receivers heard the water off
-      <strong>Dubai, hardly ever the strait</strong>. One position per vessel per hour,
-      the last one heard; the lines join up to three earlier hours and are not the
-      route sailed. A vessel that disappears was not heard, which is not the same as gone.
-    </p>
-  </div>
-</section>
-<div id="map"></div>
+  <details id="ja" lang="ja">
+    <summary>日本語の説明</summary>
+    <h2>この地図について</h2>
+    <p>ホルムズ海峡のまわりで、電波で受信できた船と、衛星のレーダーに写った物を示します。
+      どちらも<strong>一部だけを切り取った記録</strong>で、今の様子をそのまま映すものではありません。</p>
+    <h2>レーダーの表示（Radar）</h2>
+    <dl>
+      <dt><i class="ship"></i>塗りつぶした点</dt><dd><strong>船</strong>。電波（AIS）で自分の位置を知らせてきたものです。色は船の種類。数は少なく、ほとんどがドバイ沖です。
+        スライダーの日付に関係なく、いつも最新の受信分を出しています。</dd>
+      <dt><i class="ring"></i>輪</dt><dd><strong>レーダーに写った、船くらいの大きさの物</strong>。船とは限らないので、輪の数は船の数ではありません。</dd>
+      <dt><i class="ring again"></i>オレンジの輪</dt><dd>10 回以上の通過で、違う角度からも同じ場所に写った物。海上の施設が多く、錨地のこともあります。写っているのは船かもしれません。</dd>
+      <dt><i class="frame"></i>青い枠</dt><dd>レーダーで調べている範囲。1 回の通過で見えるのは一部で、見ていない所は「何もない」のではなく「分からない」です。</dd>
+      <dt><i class="frame dashed"></i>点線の枠</dt><dd>船の電波を受信する対象の範囲。ペルシャ湾全体なので、縮小すると見えます。</dd>
+      <dt>薄くなる</dt><dd>輪は写った場所に残り、次の通過まで少しずつ薄くなります。その間は観測がないためです。</dd>
+      <dt>スライダーの下の印</dt><dd>1 つが、衛星の 1 回の通過です。</dd>
+      <dt>灰色・黄土色・茶色の輪</dt><dd>弱く写った物や、岸に近い物。確かさが下がるので最初は消してあります。
+        「Radar layers」の一覧で出せます。</dd>
+    </dl>
+    <h2>船の動き（Ship movements / Ships）</h2>
+    <p>2026 年 3 月 14 日〜4 月 11 日に受信した記録の再生です。今の様子ではありません。場所はドバイ沖で、海峡はほとんど写っていません。</p>
+    <dl>
+      <dt><i class="ship"></i>点</dt><dd>船。その 1 時間に最後に受信した位置です。</dd>
+      <dt><i class="track"></i>線</dt><dd>最大 3 時間前までの位置を結んだもの。薄いほど昔で、実際に通った道筋ではありません。</dd>
+    </dl>
+    <h2>読むときの注意</h2>
+    <ul>
+      <li>今の地図の船は、1 日に数回、30 分ずつ（2026 年 12 月 22 日までは 3 分ずつ）電波を聞いた結果です。
+        海峡の真ん中の船の電波は、陸の受信機に届きません。地図にいない船は「いない」のではなく「分からない」です。</li>
+      <li>衛星が通るのは 2 日に 1 回ほどで、写るのは一瞬です。別の日の輪どうしが同じ物かどうかは分かりません。</li>
+      <li>最初に出すのは、岸から 3km 以上離れた、強く写った物だけです。岸の近くは山の写り込みと船が混ざり、弱いものは確かめられないものが大半です。</li>
+      <li>沖の強い輪にも、毎回同じ場所に出るものがあります。錨地や海上の施設のほか、レーダーの見る角度による見かけの物もあります。</li>
+      <li>通過ごとの数の移り変わりは「How the radar count has changed」のグラフにあります。比べてよいのは同じグラフの中だけです。
+        海が荒れると写る数が減るので、数が減っても船が減ったとは言えません。</li>
+    </ul>
+    <p>点や輪をタップすると詳細が出ます。</p>
+  </details>
+</main>
 <footer>
   Data: <a href="https://huggingface.co/datasets/yasumorishima/hormuz-ais">yasumorishima/hormuz-ais</a>,
   read directly in your browser — nothing is proxied.

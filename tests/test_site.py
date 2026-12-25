@@ -209,7 +209,7 @@ class ReplayTest(unittest.TestCase):
         for phrase in ("History, not now", "Dubai, hardly ever the strait",
                        "not the route sailed", "not the same as gone",
                        "Circles in two passes are not matched",
-                       "nothing was observed then"):
+                       "nothing has been observed since"):
             self.assertIn(phrase, self.html)
 
     def test_the_dates_on_the_page_are_the_dates_in_the_file(self):
@@ -258,7 +258,7 @@ class View3dTest(unittest.TestCase):
         for phrase in ("over the past six hours", "History, not now", "hardly ever the strait",
                        "is drawn, not observed", "not the same as gone",
                        "not a ship count", "The bigger the disc, the longer the object",
-                       "may still be a ship", "nothing was observed then",
+                       "may still be a ship", "nothing has been observed since",
                        "four times their true height",
                        "今の様子ではありません", "印の数は船の数ではありません"):
             self.assertIn(phrase, self.html)
