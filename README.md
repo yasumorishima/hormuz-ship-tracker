@@ -8,8 +8,8 @@ Collection, storage and publishing all run on free hosted infrastructure — Git
 
 | Radar in the strait, 18 December 2026 | Ships off Dubai, 16 March 2026 |
 |---|---|
-| [![Radar detections in the Strait of Hormuz drawn as pillars](docs/images/3d_radar.png)](https://yasumorishima.github.io/hormuz-ship-tracker/3d.html) | [![Ships off Dubai with their past six hours rising above them](docs/images/3d_ships.png)](https://yasumorishima.github.io/hormuz-ship-tracker/3d.html) |
-| Each pillar is a bright object the size of a vessel, **not a ship count**; its height is its measured length. Orange ones recur in the same place. | Height is time: the past six hours stand above each ship. A straight pillar stayed put, a slanted line moved. **History, not now.** |
+| [![Radar detections in the Strait of Hormuz drawn as discs on the sea](docs/images/3d_radar.png)](https://yasumorishima.github.io/hormuz-ship-tracker/3d.html) | [![Ships off Dubai with a line for where each was over the past six hours](docs/images/3d_ships.png)](https://yasumorishima.github.io/hormuz-ship-tracker/3d.html) |
+| Each disc is a bright object the size of a vessel, **not a ship count**; the bigger, the longer. Orange ones recur in the same place. | An arrow is a ship on the move, a disc one that stayed put, and the line is its past six hours. **History, not now.** |
 
 > [!IMPORTANT]
 > **The strait itself is still almost unobserved by AIS, and it is not the pipeline.**
@@ -62,8 +62,7 @@ with a chart per satellite track of how the count has moved. A second slider
 plays **ship movements hour by hour**, from the weeks AIS was collected round
 the clock (14 March to 11 April 2026) — off Dubai, hardly ever in the strait.
 The same two are in [3D](https://yasumorishima.github.io/hormuz-ship-tracker/3d.html),
-where height is time for the ships and measured length for the radar detections,
-over the real mountains drawn four times too tall (Copernicus DEM).
+beside the real mountains, drawn four times too tall (Copernicus DEM).
 
 What a circle on that map is not: **a ship count, or a track**. It is one
 instant, and a bright object the size of a vessel. Within 1 km of the shore

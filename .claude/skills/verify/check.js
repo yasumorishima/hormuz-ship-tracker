@@ -117,7 +117,7 @@ async function mapReplay(p, check) {
   await shot(p, 'map-replay-dark');
 }
 
-const pillars = p => p.evaluate(() => +document.getElementById('stage').dataset.pillars);
+const blips = p => p.evaluate(() => +document.getElementById('stage').dataset.blips);
 async function threeD(p, check, open) {
   await p.waitForFunction(() => document.getElementById('stage').dataset.relief > 0, null, { timeout: 30000 });
   check('the mountains are drawn', true);
@@ -133,20 +133,20 @@ async function threeD(p, check, open) {
   const from = await text(p, '#now'); await p.click('#play'); await wait(p, 2000); await p.click('#play');
   check('play moves the clock', (await text(p, '#now')).slice(0, 16) > from.slice(0, 16), from);
   await p.click('#tab-radar');
-  await p.waitForFunction(() => document.getElementById('stage').dataset.pillars > 0, null, { timeout: 30000 });
+  await p.waitForFunction(() => document.getElementById('stage').dataset.blips > 0, null, { timeout: 30000 });
   const max = +await p.getAttribute('#clock', 'max'), bad = []; let n = 0;
   for (let h = 0; h <= max && bad.length < 3; h += 19, n++) {
     await slide(p, 'clock', h);
     const now = await text(p, '#now'), want = passAt(now.slice(0, 16));
     try {
-      await p.waitForFunction(k => +document.getElementById('stage').dataset.pillars === k, want.n, { timeout: 9000 });
+      await p.waitForFunction(k => +document.getElementById('stage').dataset.blips === k, want.n, { timeout: 9000 });
       if (!now.includes(want.at)) bad.push([now, want]);
-    } catch (e) { bad.push([now, want, await pillars(p)]); }
+    } catch (e) { bad.push([now, want, await blips(p)]); }
   }
-  check(`pillars equal the detections at ${n} times`, !bad.length && n > 20, bad);
-  const before = await pillars(p);
+  check(`marks equal the detections at ${n} times`, !bad.length && n > 20, bad);
+  const before = await blips(p);
   await p.click('#theme'); await wait(p, 1200);
-  check('light theme, same pillars', await theme(p) === 'light' && await pillars(p) === before);
+  check('light theme, same marks', await theme(p) === 'light' && await blips(p) === before);
   await shot(p, '3d-radar-light');
   const other = await open('');
   check('the choice carries to the map', await theme(other) === 'light', await theme(other));
@@ -164,8 +164,8 @@ async function phoneMap(p, check) {
 async function phone3d(p, check) {
   await wait(p, 800); await shot(p, 'phone-3d-ships');
   await p.tap('#tab-radar');
-  await p.waitForFunction(() => document.getElementById('stage').dataset.pillars > 0, null, { timeout: 30000 });
-  await wait(p, 800); check('radar draws', await pillars(p) > 0); await shot(p, 'phone-3d-radar');
+  await p.waitForFunction(() => document.getElementById('stage').dataset.blips > 0, null, { timeout: 30000 });
+  await wait(p, 800); check('radar draws', await blips(p) > 0); await shot(p, 'phone-3d-radar');
   await p.setViewportSize({ width: 750, height: 342 }); await wait(p, 600);
   const s = await p.locator('#stage').boundingBox();
   check('on its side, the scene fits the screen', s.y + s.height <= 343 && s.height > 180, s);

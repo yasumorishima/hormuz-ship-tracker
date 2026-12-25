@@ -22,7 +22,7 @@ HF dataset `yasumorishima/hormuz-ais` に積んで、GitHub Pages の地図（`d
   smoke も検証も秘密なしで回す（**本番キーをバグ探しに使わない**）。
 - 依存：`pip install -r requirements-test.txt`（SAR の依存も含む・`websockets==15.0.1` と `shapely==2.0.7` は固定のまま緩めない）。
   **`docs/` の画面を変えたら `.claude/skills/verify/SKILL.md` の手順で実際に動かす**（実データ・約 40 秒・公開前）。
-  検査は `tests.yml` と同じ `unittest.defaultTestLoader.discover("tests")`（12-25 時点で 217 件・skip 1 件でも赤扱い）＋ `python scripts/sar_smoke.py`（実シーン 1 枚）。
+  検査は `tests.yml` と同じ `unittest.defaultTestLoader.discover("tests")`（12-25 時点で 218 件・skip 1 件でも赤扱い）＋ `python scripts/sar_smoke.py`（実シーン 1 枚）。
   **検出器を触る PR は `python scripts/sar_diff.py --stored --scenes 4`（差 0 件が条件）と、変更の A/B 差分（予想を先に書く）を付ける**（`docs/sar_diff.md`）。
   `scripts/generate_sar_water_mask.py` はピーク約 4.4GB（コンテナなら回せる。RPi5 では回せなかった）。
 
@@ -125,7 +125,8 @@ HF dataset `yasumorishima/hormuz-ais` に積んで、GitHub Pages の地図（`d
    （12-22 追加）**スライダー**：地図の上に 2 つの表示。「Radar, by date」＝**時計**（1 時間刻み・期間は 7 日/30 日/全部）で、その時刻より前の最後の通過を出し、古いほど薄くする（通過の番号で動かす版は「時間のスライダーではない」と言われて 12-22 に作り直した）、
    「Ship movements, by hour」＝2026-03-14〜04-11 の AIS 保存分を 1 本の時間スライダーで再生（`docs/replay.js`・`docs/replay.json`＝`scripts/build_replay.py` を手で実行・
    ドバイ沖で海峡はほぼ無い・偽位置 25.5516N 55.3814E から 300m 以内は除く）。過去の AIS と今日のデータは同時に描かない。
-   （12-23 追加）**3D**：`docs/3d.html`＋`docs/view3d.js`。船は「高さ＝時間」（過去 6 時間が上に伸びる）、レーダーは「高さ＝測った長さ」。
+   （12-23 追加）**3D**：`docs/3d.html`＋`docs/view3d.js`。高さがあるのは陸だけ。船＝矢印（移動）／円盤（停止）＋海面の線（過去 6 時間）、レーダー＝円盤（大きいほど長い）。
+   はじめは時間・長さを「高さ」に当てて柱を立てたが、「天に向かっての線は意味不明」と言われて 12-25 にやめた＝**地図の上で高さに高さ以外の量を当てない・説明は印ごとに 1 つずつ（画面に日本語も）**。
    しきい値・読み方は `docs/common.js` を 2D と共有。three.js は `docs/vendor/` に同梱（esbuild で束ねた 0.170.0）。headless は `--use-angle=swiftshader` で描ける。
    **山**（12-25）：`docs/terrain.gz`＝Copernicus DEM GLO-90 を `scripts/build_terrain.py`（手で実行・約 6 秒・匿名）で 2 段の格子に。高さは 4 倍。海の隣の点は 0＝平らな陸が見える（海岸線は従来のまま・海峡で 1–2km・ほかは約 4km・崖も平ら＝画面に明記）。三角形は `simplify`（RTIN・`ROUGH`）で 37 万 → 9 万に減らす（面の向きを逆にすると上から見えない＝必ず絵を比べる）。カメラは山の中に入れない・山の裏の物はタップで開かない。
    `vendor` の three.js は**使う部品だけ**を束ねたもの（例：`BufferAttribute` は無い）。出典の文言は利用条件の指定どおり（テストで固定）。
