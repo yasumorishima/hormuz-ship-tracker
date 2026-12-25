@@ -28,6 +28,7 @@
   header { padding: 8px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
   h1 { display: inline; margin: 0 12px 0 0; font-size: 16px; font-weight: 600; }
   a { color: var(--accent); }
+  .narrow { display: none; }
   .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
   button { font: inherit; color: var(--ink); background: var(--bg); cursor: pointer;
     border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; min-height: 34px; }
@@ -57,17 +58,20 @@
     color: var(--dim); font-size: 12px; }
   footer p { margin: 0 0 4px; max-width: 120ch; }
   footer strong { color: var(--ink); }
-  @media (max-width: 640px) { header { padding: 8px 12px; } #now { min-height: 3.6em; } #key { font-size: 11px; line-height: 1.45; padding: 6px 8px; } #stage { min-height: 58vh; } }
+  @media (max-width: 640px) { .wide { display: none; } .narrow { display: inline; } header { padding: 8px 12px; }
+    h1 { margin-right: 8px; font-size: 15px; } #theme { margin-left: 8px; }
+    .row { gap: 6px; clear: both; } .row button { padding: 5px 8px; font-size: 13px; }
+    #now { min-height: 3.6em; } #key { font-size: 11px; line-height: 1.45; padding: 6px 8px; } #stage { min-height: 58vh; } }
 </style>
 </head>
 <body>
 <header>
   <button type="button" id="theme">Light mode</button>
-  <h1>Strait of Hormuz in 3D</h1> <a href="./">Back to the map</a>
+  <h1>Strait of Hormuz in 3D</h1> <a href="./"><span class="wide">Back to the map</span><span class="narrow">← Map</span></a>
   <div class="row" role="group" aria-label="What to show">
-    <button type="button" class="tab" id="tab-ships" aria-pressed="true">Ship movements (Mar–Apr 2026)</button>
-    <button type="button" class="tab" id="tab-radar" aria-pressed="false">Radar, last 30 days</button>
-    <button type="button" id="home">Reset the view</button>
+    <button type="button" class="tab" id="tab-ships" aria-pressed="true"><span class="wide">Ship movements (Mar–Apr 2026)</span><span class="narrow">Ships, Mar–Apr</span></button>
+    <button type="button" class="tab" id="tab-radar" aria-pressed="false"><span class="wide">Radar, last 30 days</span><span class="narrow">Radar, 30 days</span></button>
+    <button type="button" id="home"><span class="wide">Reset the view</span><span class="narrow">Reset</span></button>
   </div>
   <div class="slide">
     <button type="button" id="play">▶ Play</button>
