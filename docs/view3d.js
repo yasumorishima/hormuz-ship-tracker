@@ -16,6 +16,7 @@ const TRAIL_HOURS = 6;
 const HOUR_KM = 3.5;              // how high one hour of the past stands
 const LENGTH_KM = 0.03;           // height of a radar pillar per metre of length
 const RELIEF = 4;                 // the land's height, times the true one
+const ROUGH = 0.4;                // how far, in scene units, a slope may be off (100 m)
 const TOP_M = 4500;               // what a byte of terrain.gz counts up to
 const RADAR_DAYS = 30;
 const MOVED_KM = 0.5;             // less than this in an hour is staying put
@@ -135,6 +136,72 @@ function paintRelief() {
     colours.needsUpdate = true;
   }
 }
+/** Fewer triangles where the land is plain: right triangles halved until none
+ * is off by more than ROUGH (the RTIN method, as in mapbox/martini). They meet
+ * without gaps. Kept whole: the ring beside the sea, so that no face crosses
+ * the water, and the line where the two grids meet. */
+function simplify(g, inner) {
+  const side = 2 ** Math.ceil(Math.log2(Math.max(g.columns, g.rows) - 1));
+  const n = side + 1;
+  const h = new Float32Array(n * n);
+  const off = new Float32Array(n * n);
+  const code = (c, r) => (c < 0 || r < 0 || c >= g.columns || r >= g.rows ? 0 : g.code[r * g.columns + c]);
+  for (let r = 0; r < g.rows; r += 1) {
+    for (let c = 0; c < g.columns; c += 1) {
+      const i = r * n + c;
+      h[i] = heightOf(code(c, r));
+      let keep = r === 0 || c === 0 || r === g.rows - 1 || c === g.columns - 1;
+      if (!keep && !code(c, r)) {
+        for (let k = 0; k < 9 && !keep; k += 1) keep = code(c - 1 + k % 3, r - 1 + Math.floor(k / 3)) > 0;
+      }
+      if (inner && !keep) {
+        const x = c - Math.round((inner.west - g.west) / g.step); const y = r - Math.round((g.north - inner.north) / g.step);
+        const w = Math.round((inner.columns - 1) * inner.step / g.step); const t = Math.round((inner.rows - 1) * inner.step / g.step);
+        keep = ((x === 0 || x === w) && y >= 0 && y <= t) || ((y === 0 || y === t) && x >= 0 && x <= w);
+      }
+      if (keep) off[i] = Infinity;
+    }
+  }
+  // Smallest triangles first. m is the middle of a long side from a to b; the
+  // rest are the middles of the triangles it would be cut into.
+  const worst = (m, a, b, ...rest) => {
+    let w = Math.max(off[m], Math.abs((h[a] + h[b]) / 2 - h[m]));
+    for (const q of rest) if (off[q] > w) w = off[q];
+    off[m] = w;
+  };
+  for (let k = 1; k < side; k *= 2) {
+    const q = k / 2;
+    for (let y = 0; y <= side; y += k) {                  // long side along the grid
+      for (let x = (y / k) % 2 ? 0 : k; x <= side; x += 2 * k) {
+        const m = y * n + x; const d = (y / k) % 2 ? k * n : k;
+        if (k === 1) { worst(m, m - d, m + d); continue; }
+        const near = [];
+        for (const [u, v] of [[-q, -q], [q, -q], [-q, q], [q, q]]) {
+          if (x + u >= 0 && x + u <= side && y + v >= 0 && y + v <= side) near.push((y + v) * n + x + u);
+        }
+        worst(m, m - d, m + d, ...near);
+      }
+    }
+    for (let y = k; y < side; y += 2 * k) {               // long side across a square
+      for (let x = k; x < side; x += 2 * k) {
+        const m = y * n + x; const d = k * n + (((x - k) + (y - k)) / (2 * k) % 2 ? -k : k);
+        worst(m, m - d, m + d, m - k, m + k, m - k * n, m + k * n);
+      }
+    }
+  }
+  const out = [];
+  const inside = (c, r) => c < g.columns && r < g.rows;
+  const cut = (ax, ay, bx, by, cx, cy) => {
+    const mx = (ax + bx) >> 1; const my = (ay + by) >> 1;
+    if (Math.abs(ax - cx) + Math.abs(ay - cy) > 1 && off[my * n + mx] > ROUGH) {
+      cut(cx, cy, ax, ay, mx, my);
+      cut(bx, by, cx, cy, mx, my);
+    } else if (inside(ax, ay) && inside(bx, by) && inside(cx, cy)) out.push([ax, ay, bx, by, cx, cy]);
+  };
+  cut(0, 0, side, side, side, 0);
+  cut(side, side, 0, 0, 0, side);
+  return out;
+}
 async function drawRelief() {
   const packed = await fetch('terrain.gz');
   if (!packed.ok) throw new Error(`terrain.gz returned ${packed.status}`);
@@ -155,37 +222,41 @@ async function drawRelief() {
   const material = themed(new THREE.MeshLambertMaterial({ color: tone('#34414f'), vertexColors: true }), '#34414f');
   for (const [n, g] of grids.entries()) {
     const inner = n === 0 ? grids[1] : null;
-    const id = new Int32Array(g.code.length).fill(-1);
-    const at = []; const faces = []; const heights = [];
-    const node = i => {
-      if (id[i] < 0) {
-        id[i] = heights.length;
-        const metres = TOP_M * (g.code[i] / 255) ** 2;
-        heights.push(metres);
-        at.push(X(g.west + (i % g.columns) * g.step), heightOf(g.code[i]),
-          Z(g.north - Math.floor(i / g.columns) * g.step));
-      }
-      return id[i];
+    const high = (c, r) => heightOf(g.code[Math.min(r, g.rows - 1) * g.columns + Math.min(c, g.columns - 1)]);
+    const covered = (c, r) => {         // the finer grid is drawn there
+      const lon = g.west + c * g.step; const lat = g.north - r * g.step;
+      return lon > inner.west && lon < inner.west + (inner.columns - 1) * inner.step
+        && lat < inner.north && lat > inner.north - (inner.rows - 1) * inner.step;
     };
-    for (let r = 0; r + 1 < g.rows; r += 1) {
-      for (let c = 0; c + 1 < g.columns; c += 1) {
-        const a = r * g.columns + c; const b = a + 1; const d = a + g.columns; const e = d + 1;
-        if (!(g.code[a] || g.code[b] || g.code[d] || g.code[e])) continue;
-        if (inner) {                    // the finer grid covers this square
-          const lon = g.west + (c + 0.5) * g.step; const lat = g.north - (r + 0.5) * g.step;
-          if (lon > inner.west && lon < inner.west + (inner.columns - 1) * inner.step
-            && lat < inner.north && lat > inner.north - (inner.rows - 1) * inner.step) continue;
-        }
-        faces.push(node(a), node(d), node(b), node(b), node(d), node(e));
+    const id = new Map();
+    const at = []; const normals = []; const faces = []; const heights = [];
+    const node = (c, r) => {
+      const i = r * g.columns + c;
+      if (!id.has(i)) {
+        id.set(i, heights.length);
+        heights.push(TOP_M * (g.code[i] / 255) ** 2);
+        at.push(X(g.west + c * g.step), high(c, r), Z(g.north - r * g.step));
+        // The slope of the full grid, so that shading keeps what the faces drop.
+        const n = new THREE.Vector3(
+          (high(Math.max(0, c - 1), r) - high(c + 1, r)) / (2 * g.step * KX), 1,
+          (high(c, Math.max(0, r - 1)) - high(c, r + 1)) / (2 * g.step * KZ)).normalize();
+        normals.push(n.x, n.y, n.z);
       }
+      return id.get(i);
+    };
+    for (const [ax, ay, bx, by, cx, cy] of simplify(g, inner)) {
+      if (!(g.code[ay * g.columns + ax] || g.code[by * g.columns + bx] || g.code[cy * g.columns + cx])) continue;
+      if (inner && covered((ax + bx + cx) / 3, (ay + by + cy) / 3)) continue;
+      faces.push(node(ax, ay), node(bx, by), node(cx, cy));
     }
     const shape = new THREE.BufferGeometry();
     shape.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+    shape.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
     const colours = new THREE.Float32BufferAttribute(new Float32Array(at.length), 3);
     shape.setAttribute('color', colours);
     shape.setIndex(faces);
-    shape.computeVertexNormals();
     const mesh = new THREE.Mesh(shape, material);
+    mesh.renderOrder = -1;             // first, so the flat land under it is not painted
     reliefs.push({ colours, heights, mesh });
     scene.add(mesh);
   }

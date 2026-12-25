@@ -127,7 +127,7 @@ HF dataset `yasumorishima/hormuz-ais` に積んで、GitHub Pages の地図（`d
    ドバイ沖で海峡はほぼ無い・偽位置 25.5516N 55.3814E から 300m 以内は除く）。過去の AIS と今日のデータは同時に描かない。
    （12-23 追加）**3D**：`docs/3d.html`＋`docs/view3d.js`。船は「高さ＝時間」（過去 6 時間が上に伸びる）、レーダーは「高さ＝測った長さ」。
    しきい値・読み方は `docs/common.js` を 2D と共有。three.js は `docs/vendor/` に同梱（esbuild で束ねた 0.170.0）。headless は `--use-angle=swiftshader` で描ける。
-   **山**（12-25）：`docs/terrain.gz`＝Copernicus DEM GLO-90 を `scripts/build_terrain.py`（手で実行・約 6 秒・匿名）で 2 段の格子に。高さは 4 倍。海の隣の点は 0＝平らな陸が見える（海岸線は従来のまま・海峡で 1–2km・ほかは約 4km・崖も平ら＝画面に明記）。カメラは山の中に入れない・山の裏の物はタップで開かない。
+   **山**（12-25）：`docs/terrain.gz`＝Copernicus DEM GLO-90 を `scripts/build_terrain.py`（手で実行・約 6 秒・匿名）で 2 段の格子に。高さは 4 倍。海の隣の点は 0＝平らな陸が見える（海岸線は従来のまま・海峡で 1–2km・ほかは約 4km・崖も平ら＝画面に明記）。三角形は `simplify`（RTIN・`ROUGH`）で 37 万 → 9 万に減らす（面の向きを逆にすると上から見えない＝必ず絵を比べる）。カメラは山の中に入れない・山の裏の物はタップで開かない。
    `vendor` の three.js は**使う部品だけ**を束ねたもの（例：`BufferAttribute` は無い）。出典の文言は利用条件の指定どおり（テストで固定）。
    **ライト／ダーク**（12-23）：`docs/theme.js`（head で先に読む・選択は localStorage・未選択なら端末の設定）。JS の色はダークの値で書き、`common.js` の `tone()` がライトの色に変える＝新しい色は `ON_LIGHT` にも足す（テストで固定）。
    **荒れた海で数が減る**（sea_median_dn との順位相関 −0.28〜−0.72・4 スロット全部負・67 パス）＝減少を「船が減った」と言わない。

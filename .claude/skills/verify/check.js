@@ -166,6 +166,11 @@ async function phone3d(p, check) {
   await p.tap('#tab-radar');
   await p.waitForFunction(() => document.getElementById('stage').dataset.pillars > 0, null, { timeout: 30000 });
   await wait(p, 800); check('radar draws', await pillars(p) > 0); await shot(p, 'phone-3d-radar');
+  await p.setViewportSize({ width: 750, height: 342 }); await wait(p, 600);
+  const s = await p.locator('#stage').boundingBox();
+  check('on its side, the scene fits the screen', s.y + s.height <= 343 && s.height > 180, s);
+  await shot(p, 'phone-3d-side');
+  await p.setViewportSize(PHONE); await wait(p, 400);
 }
 
 server.listen(0, async () => {
