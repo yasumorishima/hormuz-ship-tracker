@@ -258,7 +258,7 @@ class View3dTest(unittest.TestCase):
         for phrase in ("over the past six hours", "History, not now", "hardly ever the strait",
                        "is drawn, not observed", "not the same as gone",
                        "not a ship count", "The bigger the disc, the longer the object",
-                       "may still be a ship", "nothing has been observed since",
+                       "may still be a ship", "nothing was observed then",
                        "four times their true height",
                        "今の様子ではありません", "印の数は船の数ではありません"):
             self.assertIn(phrase, self.html)
