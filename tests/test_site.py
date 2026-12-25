@@ -259,7 +259,7 @@ class View3dTest(unittest.TestCase):
                        "is drawn, not observed", "not the same as gone",
                        "not a ship count", "Height is its measured length",
                        "may still be a ship", "nothing was observed then",
-                       "The land is drawn flat"):
+                       "four times their true height"):
             self.assertIn(phrase, self.html)
 
     def test_it_shares_the_radar_rules_with_the_map(self):
@@ -288,6 +288,54 @@ class View3dTest(unittest.TestCase):
     def test_outside_values_are_escaped(self):
         for expr in ("esc(info.name)", "esc(k)", "esc(v)", "esc(label(p))"):
             self.assertIn(expr, self.js)
+
+
+class TerrainTest(unittest.TestCase):
+    """docs/terrain.gz, read the way view3d.js reads it."""
+
+    @classmethod
+    def setUpClass(cls):
+        import gzip
+        import struct
+        body = gzip.decompress((ROOT / "docs" / "terrain.gz").read_bytes())
+        cls.grids, at = [], 0
+        while at < len(body):
+            west, north, step, columns, rows = struct.unpack_from("<3f2H", body, at)
+            cls.grids.append((west, north, step, columns, rows, body[at + 16:at + 16 + columns * rows]))
+            at += 16 + columns * rows
+        cls.length_ok = at == len(body)
+
+    def metres(self, lat, lon, reach, grid=1):
+        west, north, step, columns, rows, code = self.grids[grid]
+        r, c, k = round((north - lat) / step), round((lon - west) / step), round(reach / step)
+        return max(4500 * (code[j * columns + i] / 255) ** 2
+                   for j in range(r - k, r + k + 1) for i in range(c - k, c + k + 1))
+
+    def test_the_file_is_whole(self):
+        self.assertTrue(self.length_ok)
+        self.assertEqual(len(self.grids), 2)
+
+    def test_known_places_have_their_heights(self):
+        # Averages over about a kilometre, so a little under the summits.
+        self.assertTrue(1500 < self.metres(25.95, 56.17, .05) < 2000)   # Jebel Jais, 1,934 m
+        self.assertTrue(1500 < self.metres(26.08, 56.23, .08) < 2100)   # Jebel Harim, 2,087 m
+        self.assertLess(self.metres(25.0, 55.3, .05), 100)              # behind Dubai: dunes, 72 m
+
+    def test_the_sea_has_no_relief(self):
+        for lat, lon in ((26.55, 56.5), (25.5, 55.0), (25.3, 57.0)):
+            self.assertEqual(self.metres(lat, lon, .1), 0)
+
+    def test_the_page_uses_the_same_scale_and_credits_the_source(self):
+        js = (ROOT / "docs" / "view3d.js").read_text(encoding="utf-8")
+        builder = (ROOT / "scripts" / "build_terrain.py").read_text(encoding="utf-8")
+        page = " ".join((ROOT / "docs" / "3d.html").read_text(encoding="utf-8").split())
+        self.assertIn("const TOP_M = 4500;", js)
+        self.assertIn("TOP_M = 4500\n", builder)
+        self.assertIn("const RELIEF = 4;", js)
+        self.assertIn("produced using Copernicus WorldDEM-90 © DLR e.V. 2010–2014 and © Airbus "
+                      "Defence and Space GmbH 2014–2018 provided under COPERNICUS by the European "
+                      "Union and ESA; all rights reserved", page)
+        self.assertIn("do not incur any liability", page)
 
 
 class ThemeTest(unittest.TestCase):

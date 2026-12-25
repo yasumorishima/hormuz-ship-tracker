@@ -119,6 +119,8 @@ async function mapReplay(p, check) {
 
 const pillars = p => p.evaluate(() => +document.getElementById('stage').dataset.pillars);
 async function threeD(p, check, open) {
+  await p.waitForFunction(() => document.getElementById('stage').dataset.relief > 0, null, { timeout: 30000 });
+  check('the mountains are drawn', true);
   await wait(p, 800); await shot(p, '3d-ships-dark');
   const box = await p.locator('#stage').boundingBox(); let card = '';
   for (let y = .25; y < .8 && !card; y += .03) {

@@ -324,7 +324,11 @@ is shared). For the ships, height is time: the past six hours stand above each
 one, so a ship that stayed put is a pillar and one that moved is a slanted
 line. For the radar, height is the measured length. Movement between two hourly
 positions is drawn, not observed. three.js is served from `docs/vendor/`, so no
-second CDN has to stay up.
+second CDN has to stay up. The mountains are real heights (Copernicus DEM
+GLO-90) drawn four times too tall, from `docs/terrain.gz`, which
+`scripts/build_terrain.py` makes by hand: 1 km apart around the strait, 4 km
+elsewhere. They stop one cell short of the sea, so the coastline is still the
+Natural Earth one, and if the file does not load the land is flat.
 
 The fall in the 14:1x slot was followed up the same day (`docs/sar_trend.md`):
 neither the sea nor the season explains it, and it sits in a few places.

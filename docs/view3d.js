@@ -3,7 +3,7 @@
 // the rules for what is shown come from common.js, the same as the 2D map.
 
 import * as THREE from './vendor/three-0.170.0.js';
-import { SAR_BOX, SAR_MIN_SHORE_KM, SAR_MIN_SNR, TREE, TYPES, esc, label,
+import { SAR_BOX, SAR_MIN_SHORE_KM, SAR_MIN_SNR, TREE, TYPES, esc, isLight, label,
   listAll, nearestPlace, readPasses, readPlaces, recurColour, rowsFor, tone, typeOf } from './common.js';
 import { HOUR, MAX_KN, dateMarks, km } from './replay.js';
 
@@ -15,6 +15,8 @@ const now = $('now');
 const TRAIL_HOURS = 6;
 const HOUR_KM = 3.5;              // how high one hour of the past stands
 const LENGTH_KM = 0.03;           // height of a radar pillar per metre of length
+const RELIEF = 4;                 // the land's height, times the true one
+const TOP_M = 4500;               // what a byte of terrain.gz counts up to
 const RADAR_DAYS = 30;
 const MOVED_KM = 0.5;             // less than this in an hour is staying put
 const MAX_SHIPS = 400;
@@ -54,10 +56,14 @@ const controls = new THREE.OrbitControls(camera, renderer.domElement);
 controls.maxPolarAngle = Math.PI * 0.47;       // never from under the sea
 controls.minDistance = 12;
 controls.maxDistance = 600;
-controls.addEventListener('change', () => { dirty = true; });
-scene.add(new THREE.AmbientLight('#ffffff', 1.6));
-const sun = new THREE.DirectionalLight('#ffffff', 2);
-sun.position.set(-120, 200, 80);
+controls.addEventListener('change', () => {
+  // Never inside a mountain: its far side is not drawn.
+  camera.position.y = Math.max(camera.position.y, groundAt(camera.position.x, camera.position.z) + 1.5);
+  dirty = true;
+});
+scene.add(new THREE.AmbientLight('#ffffff', 1.2));
+const sun = new THREE.DirectionalLight('#ffffff', 3.6);
+sun.position.set(-160, 110, 60);           // low, so that slopes show
 scene.add(sun);
 
 let dirty = true;
@@ -98,6 +104,93 @@ async function drawLand() {
       scene.add(new THREE.LineSegments(g, edge));
     }
   }
+  dirty = true;
+}
+
+/** Mountains on the flat land (scripts/build_terrain.py). A node of height 0
+ * has sea beside it or is at sea level: the flat land shows there, so the
+ * coast stays the one above. Without the file the land is simply flat. */
+const reliefs = [];
+let grids = [];
+const heightOf = code => (code ? 0.5 + RELIEF * TOP_M * (code / 255) ** 2 / 1000 : 0.3);
+/** The highest node around a point of the scene, on whichever grid is higher. */
+function groundAt(x, z) {
+  let top = 0;
+  for (const g of grids) {
+    const c = Math.floor((x / KX + LON0 - g.west) / g.step);
+    const r = Math.floor((g.north - LAT0 + z / KZ) / g.step);
+    if (c < 0 || r < 0 || c + 1 >= g.columns || r + 1 >= g.rows) continue;
+    for (const i of [0, 1, g.columns, g.columns + 1]) {
+      top = Math.max(top, heightOf(g.code[r * g.columns + c + i]));
+    }
+  }
+  return top;
+}
+function paintRelief() {
+  const lift = isLight() ? -0.35 : 2.2;
+  for (const { colours, heights } of reliefs) {
+    for (let i = 0; i < heights.length; i += 1) {
+      colours.array.fill(1 + lift * Math.min(1, heights[i] / 2500), i * 3, i * 3 + 3);
+    }
+    colours.needsUpdate = true;
+  }
+}
+async function drawRelief() {
+  const packed = await fetch('terrain.gz');
+  if (!packed.ok) throw new Error(`terrain.gz returned ${packed.status}`);
+  let bytes = await packed.arrayBuffer();
+  const [m0, m1] = new Uint8Array(bytes);
+  if (m0 === 0x1f && m1 === 0x8b) {       // unless the server had it unpacked already
+    bytes = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  }
+  const head = new DataView(bytes);
+  const read = [];
+  for (let at = 0; at < bytes.byteLength;) {
+    const [west, north, step] = [0, 4, 8].map(k => head.getFloat32(at + k, true));
+    const [columns, rows] = [12, 14].map(k => head.getUint16(at + k, true));
+    read.push({ west, north, step, columns, rows, code: new Uint8Array(bytes, at + 16, columns * rows) });
+    at += 16 + columns * rows;
+  }
+  grids = read;
+  const material = themed(new THREE.MeshLambertMaterial({ color: tone('#34414f'), vertexColors: true }), '#34414f');
+  for (const [n, g] of grids.entries()) {
+    const inner = n === 0 ? grids[1] : null;
+    const id = new Int32Array(g.code.length).fill(-1);
+    const at = []; const faces = []; const heights = [];
+    const node = i => {
+      if (id[i] < 0) {
+        id[i] = heights.length;
+        const metres = TOP_M * (g.code[i] / 255) ** 2;
+        heights.push(metres);
+        at.push(X(g.west + (i % g.columns) * g.step), heightOf(g.code[i]),
+          Z(g.north - Math.floor(i / g.columns) * g.step));
+      }
+      return id[i];
+    };
+    for (let r = 0; r + 1 < g.rows; r += 1) {
+      for (let c = 0; c + 1 < g.columns; c += 1) {
+        const a = r * g.columns + c; const b = a + 1; const d = a + g.columns; const e = d + 1;
+        if (!(g.code[a] || g.code[b] || g.code[d] || g.code[e])) continue;
+        if (inner) {                    // the finer grid covers this square
+          const lon = g.west + (c + 0.5) * g.step; const lat = g.north - (r + 0.5) * g.step;
+          if (lon > inner.west && lon < inner.west + (inner.columns - 1) * inner.step
+            && lat < inner.north && lat > inner.north - (inner.rows - 1) * inner.step) continue;
+        }
+        faces.push(node(a), node(d), node(b), node(b), node(d), node(e));
+      }
+    }
+    const shape = new THREE.BufferGeometry();
+    shape.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+    const colours = new THREE.Float32BufferAttribute(new Float32Array(at.length), 3);
+    shape.setAttribute('color', colours);
+    shape.setIndex(faces);
+    shape.computeVertexNormals();
+    const mesh = new THREE.Mesh(shape, material);
+    reliefs.push({ colours, heights, mesh });
+    scene.add(mesh);
+  }
+  paintRelief();
+  stage.dataset.relief = reliefs.reduce((s, x) => s + x.heights.length, 0);
   dirty = true;
 }
 
@@ -244,7 +337,11 @@ radar.add(pillars);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(
     at.slice(1).flatMap((p, i) => [...at[i], ...p]), 3));
-  radar.add(new THREE.LineSegments(g, themed(new THREE.LineBasicMaterial({ color: tone('#4aa8ff') }), '#4aa8ff')));
+  // Over the mountains too: broken off at a slope it would look like its end.
+  const box = new THREE.LineSegments(g, themed(new THREE.LineBasicMaterial({ color: tone('#4aa8ff'),
+    depthTest: false, transparent: true, opacity: 0.8 }), '#4aa8ff'));
+  box.renderOrder = -1;                // but behind the pillars
+  radar.add(box);
 }
 
 const radarView = {
@@ -416,6 +513,10 @@ renderer.domElement.addEventListener('pointerup', e => {
     [hit] = ray.intersectObjects(view === shipView ? [moving, still, trail] : [pillars]);
     if (hit) break;
   }
+  if (hit) {                           // not through a mountain
+    const [slope] = ray.intersectObjects(reliefs.map(x => x.mesh));
+    if (slope && slope.distance < hit.distance) hit = null;
+  }
   const card = $('card');
   card.hidden = !hit;
   if (!hit) return;
@@ -438,6 +539,7 @@ renderer.setAnimationLoop(t => {
 
 document.addEventListener('themechange', () => {
   for (const [colour, dark] of painted) colour.set(tone(dark));
+  paintRelief();
   $('key').innerHTML = view.key();
   radarView.shown = null;               // its pillars carry the old colours
   if (!bar.disabled) view.draw();
@@ -447,4 +549,8 @@ document.addEventListener('themechange', () => {
 scene.add(ships, radar);
 resize();
 drawLand().catch(e => console.error('land mask did not load', e));
+drawRelief().catch(e => {
+  $('relief-note').textContent = 'The mountains did not load: the land is drawn flat.';
+  console.error('terrain did not load', e);
+});
 setView(shipView);
