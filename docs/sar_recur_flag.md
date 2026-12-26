@@ -60,3 +60,45 @@ draws as before and says the flag is unavailable.
 Near zero, so the threshold stands and the flag ships. The one chance place
 is expected: a dense anchorage can still link shifted points from different
 passes within 100 m.
+
+---
+
+# Second rule, for detector v2 — decision record
+
+Written 2026-12-26, before any version of the new rule was tried. Known at this
+point: under the rule above v2 flags 150 places, and 15 when every detection is
+moved 500 m; v1 gave 36 and 1 in November, 68 and 13 now.
+
+## What is wrong with the first rule
+
+1. **Ten passes is a fixed number.** With twice as many passes, chance reaches
+   it more easily. It has to be a share of the passes that could see the place.
+2. **Passes are counted along the whole chain.** Single linkage joins
+   neighbours within 100 m, so in a crowded anchorage one "place" can stretch
+   for hundreds of metres, and passes that hit different ends count together.
+   The flag claims something about one spot.
+
+## The new rule
+
+- Places are linked as before; the centre is the median of the detections.
+- `n_passes` and `n_slots` count only passes with a detection **within 100 m of
+  the centre**, the distance the map uses.
+- `n_looks` is the number of passes of those slots. Passes of one slot see the
+  same water, so this is how many could have seen it. Slots that never found
+  anything there are not counted, whether or not they looked.
+- **Flagged**: at least 10 passes, at least 2 slots, and
+  `n_passes / n_looks` at least **S**.
+
+## How S is chosen, and what would stop it
+
+Candidates 0, 0.2, 0.3, 0.4, 0.5. On the **first half** of the passes in time,
+with the 10-pass floor lowered to 5 because there are half as many: the smallest
+S at which places flagged after moving every detection 500 m (mean of 20 random
+draws) are at most **5%** of those flagged. Then S is fixed and the same share is
+measured on the **second half**, which played no part.
+
+- Passes if the second half is also at most 5%. If not, that is reported and the
+  rule ships only if it is still better than the first rule on the same half.
+- Reported whatever they are: the counts on all passes, how many of the first
+  rule's places stay, and whether the 11 fixed structures of
+  `docs/sar_recur_s2.md` are still flagged. Losing any of them is a failure.
