@@ -72,7 +72,7 @@ Other slots, 3–10 km, by slot, v2: 02:0x 7.2%, 02:1x 9.9%, 14:1x 9.6%, 14:2x
 | scored water, summed over scenes, km² | 976,567 | 976,987 |
 | places flagged as recurring | 68 | 150 |
 | the same after moving detections 500 m | 13 | 15 |
-| held-out recall off Dubai | 20 of 35 | 21 of 35 |
+| held-out recall off Dubai (`sar_recall_holdout_v2.json`) | 20 of 35 | 21 of 35 |
 
 - Within 1 km a quarter of the detections are gone: land that had been shifted
   out from under its mask is the likely reason, but which ones went was not
