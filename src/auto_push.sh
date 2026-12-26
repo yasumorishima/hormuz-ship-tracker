@@ -78,7 +78,7 @@ fi
 
 # 5. Commit and push
 TIMESTAMP=$(date -u '+%Y-%m-%d %H:%M UTC')
-VESSEL_COUNT=$(grep -oP 'Active vessels.*?: \K[0-9]+' "$STATS" 2>/dev/null || echo "?")
+VESSEL_COUNT=$(grep -oP 'Vessels heard.*?: \K[0-9]+' "$STATS" 2>/dev/null || echo "?")
 
 git add docs/snapshot_latest.png docs/snapshot_stats.txt docs/heatmap.png docs/STATS.md
 git commit -m "snapshot: ${VESSEL_COUNT} vessels at ${TIMESTAMP}" || {

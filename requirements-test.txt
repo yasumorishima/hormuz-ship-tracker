@@ -26,3 +26,6 @@ shapely==2.0.7
 
 # tests/test_sar_places.py builds the places table from synthetic rows.
 pandas>=2.1
+
+# tests/test_renderers.py draws the snapshot, with the version publish.yml uses.
+matplotlib==3.10.1

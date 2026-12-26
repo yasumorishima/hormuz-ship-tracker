@@ -84,6 +84,7 @@ jobs:
       AIS_DB_PATH: ${{ github.workspace }}/work/ais.db
       AIS_OUTPUT_DIR: ${{ github.workspace }}/work
       LOAD_HOURS: '48'          # the same default publish.yml uses
+      AIS_SNAPSHOT_HOURS: '48'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -159,9 +160,9 @@ jobs:
           if not summary.exists():
               problems.append("snapshot_stats.txt was not written")
           else:
-              m = re.search(r"Active vessels \(30 min\): (\d+)", summary.read_text())
+              m = re.search(r"Vessels heard \(48 h\): (\d+)", summary.read_text())
               if not m:
-                  problems.append("snapshot_stats.txt has no active-vessel count")
+                  problems.append("snapshot_stats.txt has no count of vessels heard")
               elif int(m.group(1)) == 0:
                   problems.append("the snapshot drew no vessels; the marker, "
                                   "legend and type-count paths never ran")

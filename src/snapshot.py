@@ -30,6 +30,13 @@ OUTPUT_DIR = Path(os.environ.get("AIS_OUTPUT_DIR", "/app/data"))
 # an empty sea and calling it a pass.
 WINDOW_ORIGIN = os.environ.get("AIS_WINDOW_ORIGIN", "now")
 
+# How far back "heard" reaches. Half an hour suits a receiver that never stops
+# (the Pi). The hosted collector listens a few times a day, so there it was
+# almost always empty and the picture said "0 ACTIVE VESSELS" over the strait,
+# which reads as no ships; publish.yml asks for the hours it loaded instead.
+WINDOW_HOURS = float(os.environ.get("AIS_SNAPSHOT_HOURS", "0.5"))
+WINDOW_LABEL = f"{WINDOW_HOURS:g} h" if WINDOW_HOURS >= 1 else f"{WINDOW_HOURS * 60:g} min"
+
 # Resolve land_mask.geojson relative to this file
 _DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 _GEOJSON_PATH = _DATA_DIR / "land_mask.geojson"
@@ -82,7 +89,7 @@ MONITOR_BBOX = {
 # Key geographic labels for the Strait of Hormuz region
 GEO_LABELS = [
     # (lat, lon, label, fontsize, color)
-    (26.25, 56.25, "Strait of\nHormuz", 14, "#4fc3f7"),
+    (26.45, 57.0, "Strait of\nHormuz", 14, "#4fc3f7"),
     (28.50, 53.00, "IRAN", 16, "#cccccc"),
     (23.80, 54.60, "UAE", 16, "#cccccc"),
     (24.00, 57.80, "OMAN", 16, "#cccccc"),
@@ -143,20 +150,17 @@ def get_marker(ship_type: str) -> str:
 
 
 def query_latest_positions(db_path: str) -> list[dict]:
-    """Query SQLite for the latest position of each vessel (last 30 min)."""
+    """Query SQLite for the latest position of each vessel in the last WINDOW_HOURS."""
     conn = sqlite3.connect(db_path)
     conn.row_factory = sqlite3.Row
     try:
         rows = conn.execute("""
             SELECT mmsi, latitude, longitude, speed, course,
-                   ship_name, ship_type, destination, flag
+                   ship_name, ship_type, destination, flag, MAX(timestamp)
             FROM positions
-            WHERE id IN (
-                SELECT MAX(id) FROM positions
-                WHERE received_at > strftime('%Y-%m-%dT%H:%M:%f', ?, '-30 minutes')
-                GROUP BY mmsi
-            )
-        """, (WINDOW_ORIGIN,)).fetchall()
+            WHERE received_at > strftime('%Y-%m-%dT%H:%M:%f', ?, ?)
+            GROUP BY mmsi                -- SQLite: the row the maximum is in
+        """, (WINDOW_ORIGIN, f"-{WINDOW_HOURS * 60:g} minutes")).fetchall()
         vessels = []
         for r in rows:
             if is_on_land(r["latitude"], r["longitude"]):
@@ -296,9 +300,9 @@ def generate_snapshot(db_path: str = DB_PATH, output_dir: Path = OUTPUT_DIR) -> 
     mid_lat = (gate_lats[0] + gate_lats[1]) / 2
     mid_lon = (gate_lons[0] + gate_lons[1]) / 2
     ax.text(
-        mid_lon + 0.25, mid_lat, "GATE",
+        mid_lon - 0.25, mid_lat, "GATE",
         fontsize=9, color="#ff1744", fontweight="bold",
-        ha="left", va="center", zorder=5,
+        ha="right", va="center", zorder=5,
         path_effects=[pe.withStroke(linewidth=2, foreground="#0a0a1a")],
     )
 
@@ -324,14 +328,21 @@ def generate_snapshot(db_path: str = DB_PATH, output_dir: Path = OUTPUT_DIR) -> 
             type_counter[ship_type] = len(group)
 
     # --- Legend ---
-    legend = ax.legend(
-        loc="lower right", fontsize=12,
-        facecolor="#0d1b2aee", edgecolor="#2a3a4a", labelcolor="#cccccc",
-        framealpha=0.95, borderpad=1.0, handletextpad=0.8,
-        title="Vessel Types", title_fontsize=13,
-    )
-    if legend.get_title():
+    if vessels:
+        legend = ax.legend(
+            loc="lower right", fontsize=12,
+            facecolor="#0d1b2aee", edgecolor="#2a3a4a", labelcolor="#cccccc",
+            framealpha=0.95, borderpad=1.0, handletextpad=0.8,
+            title="Vessel Types", title_fontsize=13,
+        )
         legend.get_title().set_color("#4fc3f7")
+    else:
+        ax.text(
+            54.0, 22.8, f"No ship's radio was received in the last {WINDOW_LABEL}.\n"
+            "That is unknown, not an empty sea.",
+            fontsize=15, color="#ffb648", ha="center", va="center", zorder=6,
+            linespacing=1.5, bbox=dict(facecolor="#0d1b2a", edgecolor="#ffb648", pad=10),
+        )
 
     # --- Title (top-left overlay, not matplotlib title) ---
     total_str = f"{stats['total_records']:,}"
@@ -352,7 +363,7 @@ def generate_snapshot(db_path: str = DB_PATH, output_dir: Path = OUTPUT_DIR) -> 
     )
     fig.text(
         0.88, 0.935,
-        "ACTIVE\nVESSELS", fontsize=7, color="#888888",
+        f"VESSELS HEARD\nIN {WINDOW_LABEL.upper()}", fontsize=7, color="#888888",
         va="top", ha="center", linespacing=1.2,
     )
     fig.text(
@@ -363,7 +374,7 @@ def generate_snapshot(db_path: str = DB_PATH, output_dir: Path = OUTPUT_DIR) -> 
     )
     fig.text(
         0.96, 0.935,
-        "TOTAL\nRECORDS", fontsize=7, color="#888888",
+        "POSITIONS\nLOADED", fontsize=7, color="#888888",
         va="top", ha="center", linespacing=1.2,
     )
 
@@ -398,7 +409,7 @@ def generate_snapshot(db_path: str = DB_PATH, output_dir: Path = OUTPUT_DIR) -> 
     fig.text(
         0.02, 0.935,
         f"{now_utc.strftime('%Y-%m-%d %H:%M UTC')}  |  "
-        f"24h unique: {stats['unique_vessels_24h']}",
+        f"last position of each vessel heard in the last {WINDOW_LABEL}; samples, not live traffic",
         fontsize=10, color="#888888", va="top",
     )
 
@@ -422,7 +433,7 @@ def generate_snapshot(db_path: str = DB_PATH, output_dir: Path = OUTPUT_DIR) -> 
     plt.close(fig)
 
     print(f"Snapshot saved: {output_path}")
-    print(f"  Active vessels: {len(vessels)}")
+    print(f"  Vessels heard in {WINDOW_LABEL}: {len(vessels)}")
     for t, c in type_counter.most_common():
         print(f"    {t}: {c}")
     print(f"  Total records: {stats['total_records']:,}")
@@ -444,7 +455,7 @@ def generate_stats_summary(db_path: str = DB_PATH, output_dir: Path = OUTPUT_DIR
         "# Hormuz Ship Tracker — Snapshot Stats",
         f"Generated: {now_utc.strftime('%Y-%m-%d %H:%M:%S UTC')}",
         "",
-        f"Active vessels (30 min): {len(vessels)}",
+        f"Vessels heard ({WINDOW_LABEL}): {len(vessels)}",
         f"Unique vessels (24h): {stats['unique_vessels_24h']}",
         f"Total position records: {stats['total_records']:,}",
         "Gate crossings (24h): "
