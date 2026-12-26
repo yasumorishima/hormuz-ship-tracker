@@ -6,6 +6,8 @@ run happens against a live stream with a quota. So the stream is faked here.
 """
 
 import asyncio
+import contextlib
+import io
 import json
 import os
 import sys
@@ -230,6 +232,8 @@ class EmptyWindowTest(WindowTest):
 
     async def run_main(self, handler, seconds=2.0):
         await self._serve(handler)
+        self.addCleanup(setattr, window_collect, "WORLD_CHECK_SEC", window_collect.WORLD_CHECK_SEC)
+        window_collect.WORLD_CHECK_SEC = 0.5
         argv = sys.argv
         sys.argv = ["window_collect", "--probe", "--seconds", str(seconds)]
         os.environ["AISSTREAM_API_KEY"] = "test"
@@ -248,6 +252,44 @@ class EmptyWindowTest(WindowTest):
 
         self.assertEqual(await self.run_main(handler), 0,
                          "someone else's missing coverage reddened our run")
+
+    async def empty_window(self, world):
+        """An empty Gulf; `world` answers a subscription to the whole world."""
+        async def handler(ws):
+            box = json.loads(await ws.recv())["BoundingBoxes"][0]
+            if box == window_collect.WORLD_BBOX and world is None:
+                return await ws.close()
+            await ws.send('{"MessageType":"SubscriptionConfirmation"}')
+            if box == window_collect.WORLD_BBOX:
+                for i in range(world):
+                    await ws.send(frame(200000000 + i))
+            await hold(ws)
+
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = await self.run_main(handler, seconds=0.5)
+        return code, json.loads(out.getvalue()), err.getvalue()
+
+    async def test_an_empty_window_says_whether_the_feed_works_elsewhere(self):
+        code, summary, said = await self.empty_window(7)
+        self.assertEqual((code, summary["worldwide_check"]), (0, 7))
+        self.assertIn("works elsewhere (7 positions", said)
+        self.assertEqual((summary["rows"], summary["position_reports"]), (0, 0),
+                         "the worldwide check leaked into the Gulf's counts")
+
+    async def test_an_empty_window_says_when_the_whole_feed_is_silent(self):
+        code, summary, said = await self.empty_window(0)
+        self.assertEqual((code, summary["worldwide_check"]), (0, 0))
+        self.assertIn("aisstream itself is down", said)
+
+    async def test_a_worldwide_check_that_fails_is_unknown_not_down(self):
+        code, summary, said = await self.empty_window(None)
+        self.assertEqual((code, summary["worldwide_check"]), (0, None))
+        self.assertIn("unknown", said)
+
+    async def test_the_worldwide_check_stops_once_it_has_enough(self):
+        _, summary, _ = await self.empty_window(window_collect.WORLD_ENOUGH + 50)
+        self.assertEqual(summary["worldwide_check"], window_collect.WORLD_ENOUGH)
 
     async def test_positions_that_were_all_on_land_are_not_a_failure(self):
         """Run 372: confirmed, one position, on land, and the run went red."""
