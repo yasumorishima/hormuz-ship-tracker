@@ -22,7 +22,10 @@ Collection, storage and publishing all run on free hosted infrastructure — Git
 > inside the strait (55.8–57.5E, 25.8–27.0N)**, the last of them on 10-21.
 > December brought 1 to 5 positions a day until the 22nd, when each listening
 > window went from three minutes to thirty, on trial: 18 positions that day and
-> 10 the next, from five vessels each, none of them in the strait.
+> 10 the next, from five vessels each, none of them in the strait. Since then
+> there has been nothing. On 26 December, after each of two empty windows, the
+> feed was asked for the whole world and delivered 100 positions within 20
+> seconds: it was running, with no ship from the Gulf in it.
 >
 > The AIS collector keeps sampling a few times a day, so it picks coverage
 > up by itself if it grows. **A second collector watches the same water with
@@ -53,8 +56,8 @@ transmitting — including the ships that would rather not be seen, which in
 this strait is not a hypothetical.
 
 A pass comes **about once every two days** (two satellites), the imagery is
-free and needs no account: **153 scenes from 2026-09-09 to 12-23** so far
-(checked against the catalogue on 2026-12-24: none missing up to that date). A 200 km box is
+free and needs no account: **155 scenes from 2026-09-09 to 12-24** so far
+(checked against the catalogue on 2026-12-26: none missing up to that date). A 200 km box is
 cut out of each 702 MB file by byte range, and vessel-sized bright objects are
 picked out against a local background. The [live map](https://yasumorishima.github.io/hormuz-ship-tracker/)
 draws the latest pass, and a time slider plays through the earlier ones,
@@ -64,30 +67,45 @@ the clock (14 March to 11 April 2026) — off Dubai, hardly ever in the strait.
 The same two are in [3D](https://yasumorishima.github.io/hormuz-ship-tracker/3d.html),
 beside the real mountains, drawn four times too tall (Copernicus DEM).
 
+> [!NOTE]
+> **Positions near the shore were wrong until late December 2026, and are being
+> corrected.** Within 10 km of land, circles were typically about 200 m out,
+> because the heights of nearby mountains leaked into the placing of the image.
+> With that fixed, the same objects seen from opposite directions agree to 13 m
+> instead of 511 m. Every scene is being processed again, which takes a few
+> days; the map changes over by itself once all are done, and says which it is
+> showing. How it was found and checked:
+> [docs/sar_geoloc.md](docs/sar_geoloc.md), [docs/sar_v2.md](docs/sar_v2.md).
+> The figures below were measured before the correction unless they say so.
+
 What a circle on that map is not: **a ship count, or a track**. It is one
 instant, and a bright object the size of a vessel. Within 1 km of the shore
 terrain is mixed in, so that band is off by default, and so are the weak
 detections further out, which the radar's second (VH) channel rarely confirms
 (4–9%, against 83–93% for the strong ones and 0.5–0.6% at random points). And a strong
-detection out at sea is often **in the same place pass after pass**: checked
-against Sentinel-2 optical images, the most frequent such spots are mostly
-platforms of one offshore oil field and sometimes anchorages. The map draws
-those in orange ("structure or anchorage") rather than with the rest.
+detection out at sea is often **in the same place pass after pass**. The 15 most
+frequent such spots were checked against Sentinel-2 optical images: 11 were
+platforms of one offshore oil field, 3 were anchorages. The map draws spots like
+these in orange ("structure or anchorage"). On the corrected positions a spot
+has to show up in ten passes and in a fifth of those that could see it, which
+leaves 60 spots, fewer than one of them expected by chance
+([docs/sar_recur_flag.md](docs/sar_recur_flag.md)).
 
 Checked against AIS itself, off Dubai — the one patch of water where this
 repository's own archive is dense — on passes the threshold was not chosen on:
 **20 of 35 vessels AIS placed in scored water were found** within 300 m (57%,
 95% interval 39–74%; 24 of 24 on the two scenes the threshold was tuned on).
 Most of the misses were AIS positions that cannot be real — hundreds of
-vessels reporting one point — and without them it was 20 of 27. That is the
+vessels reporting one point — and without them it was 20 of 27. On the corrected
+positions it is 21 of 35, which is no real difference. That is the
 full detector: with the map's default cut (3 km or more from shore, strong ones
-only) it was **3 of 17**, so an empty patch of the map is not empty water. It
+only) it was **3 of 17**, before and after, so an empty patch of the map is not empty water. It
 measures recall only — an unmatched radar detection may be a buoy, a rig, or a
 ship with its transponder off, and this data cannot tell them apart.
 
 The first thing the history showed is a fall. On the track that sees most of
-the box, strong detections went **from about 314 a pass in September and
-October to 239 in November and December**, 11% a month. It is not the sea state,
+the box, strong detections went **from about 314 a pass over the first six
+passes to 239 over the last six** (10 September to 21 December), 11% a month. It is not the sea state,
 it is concentrated in a few places, and the other tracks see it there too; on
 the same track a year earlier the count rose slightly, so it is not simply the
 season. These are bright objects and not a ship count, one earlier year is not
@@ -143,6 +161,7 @@ aisstream.io (WebSocket, sampled in 30-min windows by GitHub Actions)
 
 Sentinel-1 radar (daily, GitHub Actions, no credentials)
   → Planetary Computer STAC + byte-range read of the GRD COG
+  → Image placed at sea level (the scene's own tie points, EGM96 geoid)
   → Water mask (ESA WorldCover 10m) → local background + 10σ → blobs → shape
   → Detections, scenes and recurring places on the Hugging Face dataset
   → Live map reads the latest pass, or any past one, in the browser (GitHub Pages)

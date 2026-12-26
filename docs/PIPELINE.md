@@ -70,6 +70,9 @@ the whole world, counted and never stored (`worldwide_check` in the run's
 summary; 0 means the feed is down, `null` that it could not be asked). A day on
 which every check found the feed down is left out of the comparison and the
 trial runs a day longer; the days before the check count as they are.
+The first two empty windows after that (2026-12-26 01:36 and 07:47 UTC) both
+reached the 100 positions the check stops at: the feed was up and the Gulf was
+silent.
 
 Consequences worth stating plainly:
 
