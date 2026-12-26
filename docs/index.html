@@ -235,6 +235,9 @@
       <li>A pass comes about <strong>once every two days</strong> and is <strong>one instant, not a track</strong>.
         Circles in two passes are not matched to each other.</li>
       <li>Circles also come and go because the satellite looked elsewhere.</li>
+      <li><strong>Positions are off</strong>, typically by about 200&nbsp;m within 10&nbsp;km of the shore and at worst
+        about 400&nbsp;m: heights of nearby mountains leak into the placing of the image. A correction is being made.
+        <a href="https://github.com/yasumorishima/hormuz-ship-tracker/blob/master/docs/sar_geoloc.md">Details</a></li>
       <li>Only strong detections 3&nbsp;km or more from shore are shown at first. Within 1&nbsp;km of the shore, hills
         displaced by the radar are mixed with real hulls. Most weak detections are not confirmed by the radar's second
         channel. Nearer and weaker ones can be switched on in the list of radar layers.</li>
@@ -298,6 +301,7 @@
         海峡の真ん中の船の電波は、陸の受信機に届きません。地図にいない船は「いない」のではなく「分からない」です。</li>
       <li>衛星が通るのは 2 日に 1 回ほどで、写るのは一瞬です。別の日の輪どうしが同じ物かどうかは分かりません。</li>
       <li>最初に出すのは、岸から 3km 以上離れた、強く写った物だけです。岸の近くは山の写り込みと船が混ざり、弱いものは確かめられないものが大半です。</li>
+      <li><strong>輪の位置にはずれがあります</strong>。岸から 10km 以内で 200m ほど、大きい所で 400m ほどです。近くの山の高さが、画像の位置合わせに混ざるためです。修正中です。</li>
       <li>沖の強い輪にも、毎回同じ場所に出るものがあります。錨地や海上の施設のほか、レーダーの見る角度による見かけの物もあります。</li>
       <li>通過ごとの数の移り変わりは「How the radar count has changed」のグラフにあります。比べてよいのは同じグラフの中だけです。
         海が荒れると写る数が減るので、数が減っても船が減ったとは言えません。</li>

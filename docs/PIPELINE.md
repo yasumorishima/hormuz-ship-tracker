@@ -345,6 +345,13 @@ GLO-90) drawn four times too tall, from `docs/terrain.gz`, which
 elsewhere. They stop one cell short of the sea, so the coastline is still the
 Natural Earth one, and if the file does not load the land is flat.
 
+**Positions near the coast are off by about 200 m** (found 2026-12-26,
+`docs/sar_geoloc.md`): tie points that fall on mountains drag the sea beside
+them, east in ascending passes and west in descending ones, and the sea is
+taken to be some 32 m higher than it is. Much of what recurred "in one slot
+only" was one object put in two places. The correction changes the detections
+and so needs a new detector version.
+
 The fall in the 14:1x slot was followed up the same day (`docs/sar_trend.md`):
 neither the sea nor the season explains it, and it sits in a few places.
 
