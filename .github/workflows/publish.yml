@@ -44,6 +44,7 @@ jobs:
       AIS_OUTPUT_DIR: ${{ github.workspace }}/work
       HF_TOKEN: ${{ secrets.HF_TOKEN }}
       LOAD_HOURS: ${{ inputs.hours || '48' }}
+      AIS_SNAPSHOT_HOURS: ${{ inputs.hours || '48' }}   # the snapshot shows what was loaded
       CONFIGURED: ${{ secrets.HF_TOKEN != '' }}
     steps:
       - name: Skip while HF_TOKEN is unset
@@ -79,16 +80,19 @@ jobs:
               print("LOADED_ROWS=%d" % json.load(f)["rows"])
           PY
 
-      - name: Nothing to publish
+      - name: Nothing heard
         if: env.CONFIGURED == 'true' && env.LOADED_ROWS == '0'
         run: |
-          echo "::warning::the last ${LOAD_HOURS}h of the dataset hold no positions, so there is nothing to render. While the feed has no coverage for this area that is the expected state, not a fault here."
+          echo "::warning::the last ${LOAD_HOURS}h of the dataset hold no positions, so only the snapshot is redrawn, and it says that nothing was received. While the feed has no coverage for this area that is the expected state, not a fault here."
 
 
       - name: Render snapshot, heatmap and stats
-        if: env.CONFIGURED == 'true' && env.LOADED_ROWS != '0'
+        if: env.CONFIGURED == 'true'
         run: |
           python src/snapshot.py "$AIS_DB_PATH" "$AIS_OUTPUT_DIR"
+          # Without rows the other two keep the last period that had some; both
+          # print its dates.
+          if [ "$LOADED_ROWS" = 0 ]; then exit 0; fi
           # --hours must match what was loaded, or the caption claims more
           # than the database holds.
           python src/heatmap.py --db "$AIS_DB_PATH" --output-dir "$AIS_OUTPUT_DIR" \
@@ -96,7 +100,7 @@ jobs:
           python src/stats_report.py --db "$AIS_DB_PATH" --output docs/STATS.md
 
       - name: Copy whatever was rendered into docs/
-        if: env.CONFIGURED == 'true' && env.LOADED_ROWS != '0'
+        if: env.CONFIGURED == 'true'
         run: |
           # A renderer can decide there is nothing to draw and exit 0 without
           # writing a file; that is not a reason to fail the job here.
@@ -106,7 +110,7 @@ jobs:
           ls -l docs/
 
       - name: Commit if anything changed
-        if: env.CONFIGURED == 'true' && env.LOADED_ROWS != '0'
+        if: env.CONFIGURED == 'true'
         env:
           PUSH_TOKEN: ${{ github.token }}
         run: |
@@ -118,7 +122,7 @@ jobs:
             echo 'No change to publish'
             exit 0
           fi
-          VESSELS=$(grep -oP 'Active vessels.*?: \K[0-9]+' docs/snapshot_stats.txt || echo '?')
+          VESSELS=$(grep -oP 'Vessels heard.*?: \K[0-9]+' docs/snapshot_stats.txt || echo '?')
           git commit -m "snapshot: ${VESSELS} vessels at $(date -u '+%Y-%m-%d %H:%M UTC')"
           # Passed on the command line rather than written into .git/config,
           # and anything else landing on the branch between checkout and push

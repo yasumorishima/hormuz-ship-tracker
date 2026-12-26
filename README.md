@@ -39,11 +39,11 @@ Collection, storage and publishing all run on free hosted infrastructure — Git
 
 ### AIS, last 48 hours — often nearly empty
 
-Both are redrawn every 3 hours when there is anything to draw. The first is the last 48 hours; the second is only the vessels heard in the last 30 minutes, usually none, because the collector listens a few times a day.
+Both are redrawn every few hours. The first is every position from the latest 48 hours that had any, with its dates; the second is where each vessel was last heard in the past 48 hours. Often there is none: the collector listens a few times a day, and there are few receivers. That is unknown, not an empty sea.
 
 ![AIS positions heard in the last 48 hours](docs/heatmap.png)
 
-![Vessels heard in the last 30 minutes](docs/snapshot_latest.png)
+![Where each vessel was last heard in the past 48 hours](docs/snapshot_latest.png)
 
 ## Radar, when nobody is listening
 

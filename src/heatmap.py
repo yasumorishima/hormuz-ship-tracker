@@ -307,6 +307,7 @@ def generate_heatmap(db_path=DB_PATH, output_dir=OUTPUT_DIR,
     cbar = fig.colorbar(hb1, ax=ax1, shrink=0.5, pad=0.02, aspect=20)
     cbar.set_label("Positions", color=TEXT_SECONDARY, fontsize=9)
     cbar.ax.yaxis.set_tick_params(color=TEXT_DIM)
+    cbar.ax.tick_params(which="both", labelcolor=TEXT_SECONDARY, labelsize=8)
     cbar.outline.set_edgecolor("#1a2a3a")
     plt.setp(cbar.ax.yaxis.get_ticklabels(), color=TEXT_SECONDARY, fontsize=8)
 
@@ -428,7 +429,7 @@ def generate_heatmap(db_path=DB_PATH, output_dir=OUTPUT_DIR,
     ax_types.set_xlim(0, max(type_vals) * 1.3 if type_vals else 10)
 
     # ── Header ──
-    hours_label = f"Past {hours}h" if hours > 0 else "All Data"
+    hours_label = f"{hours} h up to {info['latest'][:16].replace('T', ' ')} UTC" if hours > 0 else "All data"
     period = f"{info['earliest'][:10]} \u2192 {info['latest'][:10]}"
     fig.text(0.03, 0.97,
              "Strait of Hormuz \u2014 Vessel Traffic Density",
