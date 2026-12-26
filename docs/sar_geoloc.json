@@ -1,0 +1,508 @@
+{
+ "scenes": 138,
+ "passes": 69,
+ "detections": 12157,
+ "radius_km": 0.1,
+ "offset_km": 0.5,
+ "newest": "2026-12-24T14:16:39.603250Z",
+ "shift_m": {
+  "3-10": {
+   "p10": 65.6,
+   "p50": 208.5,
+   "p90": 319.3,
+   "p99": 382.7,
+   "median_east_ascending": -201.5,
+   "median_east_descending": 207.7
+  },
+  "10+": {
+   "p10": 23.1,
+   "p50": 79.0,
+   "p90": 248.5,
+   "p99": 411.5,
+   "median_east_ascending": -58.0,
+   "median_east_descending": 71.8
+  }
+ },
+ "share": {
+  "3-10": {
+   "other": {
+    "now": {
+     "found": {
+      "share": 0.0144,
+      "ci95": [
+       0.0131,
+       0.0159
+      ],
+      "chances": 164957,
+      "detections": 6617
+     },
+     "by_slot": {
+      "02:0": {
+       "share": 0.0231,
+       "ci95": [
+        0.0201,
+        0.0261
+       ],
+       "chances": 24696,
+       "detections": 731
+      },
+      "02:1": {
+       "share": 0.0152,
+       "ci95": [
+        0.0133,
+        0.017
+       ],
+       "chances": 62202,
+       "detections": 2671
+      },
+      "14:1": {
+       "share": 0.0122,
+       "ci95": [
+        0.011,
+        0.0134
+       ],
+       "chances": 67057,
+       "detections": 2886
+      },
+      "14:2": {
+       "share": 0.0042,
+       "ci95": [
+        0.002,
+        0.0067
+       ],
+       "chances": 11002,
+       "detections": 329
+      }
+     },
+     "chance": {
+      "share": 0.0096,
+      "ci95": [
+       0.0085,
+       0.0106
+      ],
+      "chances": 164957,
+      "detections": 6617
+     }
+    },
+    "corrected": {
+     "found": {
+      "share": 0.0634,
+      "ci95": [
+       0.0583,
+       0.068
+      ],
+      "chances": 164957,
+      "detections": 6617
+     },
+     "by_slot": {
+      "02:0": {
+       "share": 0.0675,
+       "ci95": [
+        0.061,
+        0.0759
+       ],
+       "chances": 24696,
+       "detections": 731
+      },
+      "02:1": {
+       "share": 0.0691,
+       "ci95": [
+        0.0604,
+        0.0789
+       ],
+       "chances": 62202,
+       "detections": 2671
+      },
+      "14:1": {
+       "share": 0.0661,
+       "ci95": [
+        0.0615,
+        0.0708
+       ],
+       "chances": 67057,
+       "detections": 2886
+      },
+      "14:2": {
+       "share": 0.0056,
+       "ci95": [
+        0.003,
+        0.0087
+       ],
+       "chances": 11002,
+       "detections": 329
+      }
+     },
+     "chance": {
+      "share": 0.007,
+      "ci95": [
+       0.0063,
+       0.0077
+      ],
+      "chances": 164957,
+      "detections": 6617
+     }
+    },
+    "opposite_sign": {
+     "found": {
+      "share": 0.0132,
+      "ci95": [
+       0.012,
+       0.0143
+      ],
+      "chances": 164957,
+      "detections": 6617
+     },
+     "by_slot": {
+      "02:0": {
+       "share": 0.0195,
+       "ci95": [
+        0.0169,
+        0.0221
+       ],
+       "chances": 24696,
+       "detections": 731
+      },
+      "02:1": {
+       "share": 0.014,
+       "ci95": [
+        0.0127,
+        0.0156
+       ],
+       "chances": 62202,
+       "detections": 2671
+      },
+      "14:1": {
+       "share": 0.0116,
+       "ci95": [
+        0.0104,
+        0.0128
+       ],
+       "chances": 67057,
+       "detections": 2886
+      },
+      "14:2": {
+       "share": 0.004,
+       "ci95": [
+        0.0019,
+        0.0065
+       ],
+       "chances": 11002,
+       "detections": 329
+      }
+     },
+     "chance": {
+      "share": 0.0072,
+      "ci95": [
+       0.0063,
+       0.0079
+      ],
+      "chances": 164957,
+      "detections": 6617
+     }
+    }
+   },
+   "same": {
+    "now": {
+     "found": {
+      "share": 0.1107,
+      "ci95": [
+       0.1031,
+       0.1189
+      ],
+      "chances": 110294,
+      "detections": 6617
+     },
+     "chance": {
+      "share": 0.0076,
+      "ci95": [
+       0.0069,
+       0.0083
+      ],
+      "chances": 110294,
+      "detections": 6617
+     }
+    },
+    "corrected": {
+     "found": {
+      "share": 0.119,
+      "ci95": [
+       0.1121,
+       0.1268
+      ],
+      "chances": 110294,
+      "detections": 6617
+     },
+     "chance": {
+      "share": 0.0073,
+      "ci95": [
+       0.0066,
+       0.0081
+      ],
+      "chances": 110294,
+      "detections": 6617
+     }
+    },
+    "opposite_sign": {
+     "found": {
+      "share": 0.098,
+      "ci95": [
+       0.0883,
+       0.1078
+      ],
+      "chances": 110294,
+      "detections": 6617
+     },
+     "chance": {
+      "share": 0.0078,
+      "ci95": [
+       0.0071,
+       0.0085
+      ],
+      "chances": 110294,
+      "detections": 6617
+     }
+    }
+   }
+  },
+  "10+": {
+   "other": {
+    "now": {
+     "found": {
+      "share": 0.0534,
+      "ci95": [
+       0.045,
+       0.0619
+      ],
+      "chances": 159272,
+      "detections": 5540
+     },
+     "by_slot": {
+      "02:0": {
+       "share": 0.0077,
+       "ci95": [
+        0.0059,
+        0.0099
+       ],
+       "chances": 27580,
+       "detections": 1120
+      },
+      "02:1": {
+       "share": 0.0709,
+       "ci95": [
+        0.0601,
+        0.0838
+       ],
+       "chances": 42213,
+       "detections": 1312
+      },
+      "14:1": {
+       "share": 0.0599,
+       "ci95": [
+        0.0522,
+        0.0691
+       ],
+       "chances": 52345,
+       "detections": 1987
+      },
+      "14:2": {
+       "share": 0.0581,
+       "ci95": [
+        0.0337,
+        0.0882
+       ],
+       "chances": 37134,
+       "detections": 1121
+      }
+     },
+     "chance": {
+      "share": 0.0021,
+      "ci95": [
+       0.0017,
+       0.0026
+      ],
+      "chances": 159272,
+      "detections": 5540
+     }
+    },
+    "corrected": {
+     "found": {
+      "share": 0.0813,
+      "ci95": [
+       0.0717,
+       0.0906
+      ],
+      "chances": 159272,
+      "detections": 5540
+     },
+     "by_slot": {
+      "02:0": {
+       "share": 0.0218,
+       "ci95": [
+        0.0184,
+        0.0259
+       ],
+       "chances": 27580,
+       "detections": 1120
+      },
+      "02:1": {
+       "share": 0.0908,
+       "ci95": [
+        0.0758,
+        0.1076
+       ],
+       "chances": 42213,
+       "detections": 1312
+      },
+      "14:1": {
+       "share": 0.0706,
+       "ci95": [
+        0.0631,
+        0.0796
+       ],
+       "chances": 52345,
+       "detections": 1987
+      },
+      "14:2": {
+       "share": 0.1297,
+       "ci95": [
+        0.112,
+        0.1505
+       ],
+       "chances": 37134,
+       "detections": 1121
+      }
+     },
+     "chance": {
+      "share": 0.0017,
+      "ci95": [
+       0.0013,
+       0.0022
+      ],
+      "chances": 159272,
+      "detections": 5540
+     }
+    },
+    "opposite_sign": {
+     "found": {
+      "share": 0.0411,
+      "ci95": [
+       0.0341,
+       0.048
+      ],
+      "chances": 159272,
+      "detections": 5540
+     },
+     "by_slot": {
+      "02:0": {
+       "share": 0.0049,
+       "ci95": [
+        0.0035,
+        0.0065
+       ],
+       "chances": 27580,
+       "detections": 1120
+      },
+      "02:1": {
+       "share": 0.054,
+       "ci95": [
+        0.0475,
+        0.0616
+       ],
+       "chances": 42213,
+       "detections": 1312
+      },
+      "14:1": {
+       "share": 0.0481,
+       "ci95": [
+        0.0407,
+        0.0574
+       ],
+       "chances": 52345,
+       "detections": 1987
+      },
+      "14:2": {
+       "share": 0.0435,
+       "ci95": [
+        0.0231,
+        0.0686
+       ],
+       "chances": 37134,
+       "detections": 1121
+      }
+     },
+     "chance": {
+      "share": 0.0025,
+      "ci95": [
+       0.0019,
+       0.0032
+      ],
+      "chances": 159272,
+      "detections": 5540
+     }
+    }
+   },
+   "same": {
+    "now": {
+     "found": {
+      "share": 0.0862,
+      "ci95": [
+       0.0764,
+       0.0959
+      ],
+      "chances": 90813,
+      "detections": 5540
+     },
+     "chance": {
+      "share": 0.0018,
+      "ci95": [
+       0.0013,
+       0.0023
+      ],
+      "chances": 90813,
+      "detections": 5540
+     }
+    },
+    "corrected": {
+     "found": {
+      "share": 0.0987,
+      "ci95": [
+       0.0867,
+       0.1113
+      ],
+      "chances": 90813,
+      "detections": 5540
+     },
+     "chance": {
+      "share": 0.0017,
+      "ci95": [
+       0.0013,
+       0.0023
+      ],
+      "chances": 90813,
+      "detections": 5540
+     }
+    },
+    "opposite_sign": {
+     "found": {
+      "share": 0.0758,
+      "ci95": [
+       0.0669,
+       0.085
+      ],
+      "chances": 90813,
+      "detections": 5540
+     },
+     "chance": {
+      "share": 0.002,
+      "ci95": [
+       0.0015,
+       0.0026
+      ],
+      "chances": 90813,
+      "detections": 5540
+     }
+    }
+   }
+  }
+ }
+}
