@@ -60,3 +60,67 @@ draws as before and says the flag is unavailable.
 Near zero, so the threshold stands and the flag ships. The one chance place
 is expected: a dense anchorage can still link shifted points from different
 passes within 100 m.
+
+---
+
+# Second rule, for detector v2 — decision record
+
+Written 2026-12-26, before any version of the new rule was tried. Known at this
+point: under the rule above v2 flags 150 places, and 15 when every detection is
+moved 500 m; v1 gave 36 and 1 in November, 68 and 13 now.
+
+## What is wrong with the first rule
+
+1. **Ten passes is a fixed number.** With twice as many passes, chance reaches
+   it more easily. It has to be a share of the passes that could see the place.
+2. **Passes are counted along the whole chain.** Single linkage joins
+   neighbours within 100 m, so in a crowded anchorage one "place" can stretch
+   for hundreds of metres, and passes that hit different ends count together.
+   The flag claims something about one spot.
+
+## The new rule
+
+- Places are linked as before; the centre is the median of the detections.
+- `n_passes` and `n_slots` count only passes with a detection **within 100 m of
+  the centre**, the distance the map uses.
+- `n_looks` is the number of passes of those slots. Passes of one slot see the
+  same water, so this is how many could have seen it. Slots that never found
+  anything there are not counted, whether or not they looked.
+- **Flagged**: at least 10 passes, at least 2 slots, and
+  `n_passes / n_looks` at least **S**.
+
+## How S is chosen, and what would stop it
+
+Candidates 0, 0.2, 0.3, 0.4, 0.5. On the **first half** of the passes in time,
+with the 10-pass floor lowered to 5 because there are half as many: the smallest
+S at which places flagged after moving every detection 500 m (mean of 20 random
+draws) are at most **5%** of those flagged. Then S is fixed and the same share is
+measured on the **second half**, which played no part.
+
+- Passes if the second half is also at most 5%. If not, that is reported and the
+  rule ships only if it is still better than the first rule on the same half.
+- Reported whatever they are: the counts on all passes, how many of the first
+  rule's places stay, and whether the 11 fixed structures of
+  `docs/sar_recur_s2.md` are still flagged. Losing any of them is a failure.
+
+## Results (2026-12-26; `scripts/sar_flag_eval.py`, raw output `docs/sar_recur_flag_v2.json`)
+
+69 passes of v2. "Chance" is the mean of 20 random 500 m moves.
+
+| | passes | first rule | S = 0 | **S = 0.2** | S = 0.3 |
+|---|---:|---:|---:|---:|---:|
+| first half (chose S; floor 5) | 34 | 179, chance 22.4 (12.5%) | 144, 9.2 (6.4%) | **139, 6.4 (4.6%)** | 92, 1.0 (1.1%) |
+| second half (test; floor 5) | 35 | 167, chance 13.5 (8.1%) | 133, 5.9 (4.4%) | **128, 3.4 (2.7%)** | 88, 0.7 (0.8%) |
+| all (floor 10) | 69 | 150, chance 17.2 (11.4%) | 63, 0.6 (1.0%) | **60, 0.25 (0.4%)** | 46, 0.0 |
+
+**S = 0.2, and it passes.** All 11 fixed structures of the optical check are
+still flagged. Of its three anchorages, two are flagged and the one off
+Fujairah (56.415 E 25.589 N) no longer is; nor is the site labelled "nothing"
+(56.553 E 26.965 N). All 60 places were among the first rule's 150.
+
+With all passes, most of the gain comes from counting near the centre (150 to
+63), not from the share (63 to 60). The share is there for later: as passes
+add up, 10 becomes easy to reach and a fifth does not.
+
+A place that loses the flag is not cleared of anything. At a crowded anchorage
+ships return to the area, not to the same 100 m, and the flag no longer says so.

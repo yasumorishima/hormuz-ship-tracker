@@ -210,8 +210,9 @@
         their number is not a number of ships. None of them is matched to an AIS identity.</dd>
       <dt><i class="ring again"></i>Orange circle</dt><dd>Radar has seen something strong here in ten or more passes, from
         more than one angle: a platform, or an anchorage that different ships use in turn, so the one shown may still be
-        a ship. Only the 15 most frequent spots were checked against optical images. Where ships crowd, some spots
-        (about one in ten overall) earn the colour by chance.</dd>
+        a ship. Only the 15 most frequent spots were checked against optical images. <span class="for-v1">Where ships
+        crowd, some spots earn the colour by chance.</span><span class="for-v2" hidden>The spot must also show up in at
+        least a fifth of the passes that could see it, so few of them are chance.</span></dd>
       <dt><i class="frame"></i>Blue frame</dt><dd>The area searched by radar. One pass sees only part of it; where it did
         not look is unobserved, not empty.</dd>
       <dt><i class="frame dashed"></i>Dashed frame</dt><dd>The area in which ships' radio is listened for. It takes in the whole Gulf: zoom
@@ -285,7 +286,7 @@
       <dt><i class="ship"></i>塗りつぶした点</dt><dd><strong>船</strong>。電波（AIS）で自分の位置を知らせてきたものです。色は船の種類。数は少なく、ほとんどがドバイ沖です。
         スライダーの日付に関係なく、いつも最新の受信分を出しています。</dd>
       <dt><i class="ring"></i>輪</dt><dd><strong>レーダーに写った、船くらいの大きさの物</strong>。船とは限らないので、輪の数は船の数ではありません。</dd>
-      <dt><i class="ring again"></i>オレンジの輪</dt><dd>10 回以上の通過で、違う角度からも同じ場所に写った物。海上の施設か、船が入れ替わりながら泊まる錨地で、写っているのは船かもしれません。光学画像で確かめたのは、最も多く写った 15 か所だけです。船が混み合う所では、偶然この色になる場所もあります（全体の 1 割ほど）。</dd>
+      <dt><i class="ring again"></i>オレンジの輪</dt><dd>10 回以上の通過で、違う角度からも同じ場所に写った物。海上の施設か、船が入れ替わりながら泊まる錨地で、写っているのは船かもしれません。光学画像で確かめたのは、最も多く写った 15 か所だけです。<span class="for-v1">船が混み合う所では、偶然この色になる場所もあります。</span><span class="for-v2" hidden>そこを見られた通過の 2 割以上で写ることも条件なので、偶然この色になる場所はほとんどありません。</span></dd>
       <dt><i class="frame"></i>青い枠</dt><dd>レーダーで調べている範囲。1 回の通過で見えるのは一部で、見ていない所は「何もない」のではなく「分からない」です。</dd>
       <dt><i class="frame dashed"></i>点線の枠</dt><dd>船の電波を受信する対象の範囲。ペルシャ湾全体なので、縮小すると見えます。</dd>
       <dt>薄くなる</dt><dd>輪は写った場所に残り、次の通過まで少しずつ薄くなります。その間は観測がないためです。</dd>

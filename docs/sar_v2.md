@@ -82,6 +82,8 @@ Other slots, 3–10 km, by slot, v2: 02:0x 7.2%, 02:1x 9.9%, 14:1x 9.6%, 14:2x
   Abbas. About one in ten would be flagged by chance. The rule asks for a fixed
   number of passes (10), so both numbers grow as passes accumulate (one chance
   place in November, 13 to 15 now): it should become a share of passes.
+  (Done the same day, before v2 was published: `docs/sar_recur_flag.md`, second
+  rule. v2 flags 60 places, 0.25 by chance.)
 
 ### Added afterwards, not in the plan: ships that said where they were
 

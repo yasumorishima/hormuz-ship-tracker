@@ -196,10 +196,11 @@ sar/places/v2/places.parquet       one row per place strong detections
                                    back to in two or more passes
 ```
 
-`recurring` is true for a place seen in at least 10 passes from at least two
-acquisition geometries. That is the map's orange flag. The 15 most frequent
+`recurring` is true for a place with a detection within 100 m of its centre in
+at least 10 passes, in at least a fifth of the passes that could have seen it
+(`n_looks`), and from at least two acquisition geometries. That is the map's orange flag. The 15 most frequent
 places of `v1` were checked against Sentinel-2: 11 were fixed structures, 3
-anchorages. In `v2` about one flagged place in ten would be there by chance. So
+anchorages. Moving every detection 500 m leaves under 1% of the flags. So
 `recurring` means "a structure or an anchorage", never "not a ship". The rule
 and the optical check are in the repository: `docs/sar_recur_flag.md` and
 `docs/sar_recur_s2.md`.
