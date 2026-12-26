@@ -56,7 +56,9 @@ concurrency:
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # An ordinary day takes a few minutes. The first runs of a new detector
+    # version go back over everything (src/sar_collect.py BACKFILL_SCENES).
+    timeout-minutes: 120
     env:
       CONFIGURED: ${{ secrets.HF_TOKEN != '' }}
     steps:

@@ -83,6 +83,43 @@ class PlacesRefreshTest(unittest.TestCase):
         self.assertEqual(self.run_idle(both[:1]), 1)
         self.assertEqual(self.run_idle([], ["--dry-run"]), 0)
 
+    def run_backfill(self, files, n, process):
+        """A detector version with `files` on the Hub meets `n` old scenes."""
+        scenes = [{"scene_id": f"S{i:03}", "acq_time": f"2026-10-01T00:{i // 60:02}:{i % 60:02}Z"}
+                  for i in range(n)]
+        refresh = mock.Mock(return_value={})
+        with mock.patch.object(sar_collect.sar_scene, "search", return_value=scenes) as search, \
+                mock.patch.object(sar_collect.sar_store, "list_files", return_value=files), \
+                mock.patch.object(sar_collect.sar_scene, "load_land_mask", return_value=None), \
+                mock.patch.object(sar_collect, "process", side_effect=process) as p, \
+                mock.patch.object(sar_collect.sar_places, "refresh", refresh), \
+                mock.patch("builtins.print"):
+            sar_collect.main([])
+        return search.call_args.args[0], p.call_count, refresh.call_count
+
+    def test_a_new_version_goes_back_to_the_start_and_switches_when_whole(self):
+        def fine(scene, land, **_):
+            return mock.MagicMock()
+
+        def outage(scene, land, **_):
+            raise OSError("down")
+
+        more = sar_collect.BACKFILL_SCENES + 1
+        start, done, tables = self.run_backfill([], more, fine)
+        self.assertTrue(start.startswith("2026-09-09"), start)
+        # One is left, so the map must not be given the new tables yet.
+        self.assertEqual((done, tables), (more - 1, 0))
+        self.assertEqual(self.run_backfill([], 5, fine)[1:], (5, 1))
+        self.assertEqual(self.run_backfill([], 5, outage)[1:], (5, 0))
+        # One unreadable file does not hold it up.
+        self.assertEqual(self.run_backfill([], 1, outage)[1:], (1, 1))
+
+    def test_an_ordinary_run_keeps_its_window_and_cap(self):
+        both = [sar_collect.sar_places.PLACES_PATH, sar_collect.sar_places.PASSES_PATH]
+        start, done, _ = self.run_backfill(both, 20, lambda *a, **k: mock.MagicMock())
+        self.assertFalse(start.startswith("2026-09-09"), start)
+        self.assertEqual(done, sar_collect.DEFAULT_MAX_SCENES)
+
     def test_a_dry_run_writes_no_table(self):
         refresh = mock.Mock()
         self.assertEqual(self.run_main(refresh, ["--dry-run"]), 0)

@@ -128,7 +128,7 @@ def main() -> int:
         det, sc = (pd.concat([pd.read_parquet(p) for p in sorted((have / k / "v1").glob("*.parquet"))])
                    for k in ("det", "scenes"))
     else:
-        det, sc = pl.read_hub(work / "data")
+        det, sc = pl.read_hub(work / "data", "v1")
     d = pl.strong(det, sc)
     ok = sc[sc.status == "ok"]
     feats = _footprints(list(ok.scene_id))

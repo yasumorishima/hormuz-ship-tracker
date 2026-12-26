@@ -1,0 +1,565 @@
+{
+ "radius_km": 0.1,
+ "v1": {
+  "scenes_ok": 138,
+  "passes": 69,
+  "strong": 12157,
+  "strong_per_pass": 176.2,
+  "scored_water_km2": 976567,
+  "offset": {
+   "3-10": {
+    "east_m": 510.4,
+    "north_m": 17.7,
+    "size_m": 510.7,
+    "peak_pairs": 303,
+    "typical_cell": 23.0
+   },
+   "10+": {
+    "east_m": 26.3,
+    "north_m": -26.2,
+    "size_m": 37.2,
+    "peak_pairs": 1352,
+    "typical_cell": 5.0
+   }
+  },
+  "recurrence": {
+   "3-10": {
+    "other": {
+     "found": {
+      "share": 0.0144,
+      "ci95": [
+       0.0131,
+       0.0159
+      ],
+      "chances": 164957,
+      "detections": 6617
+     },
+     "chance": {
+      "share": 0.0096,
+      "ci95": [
+       0.0085,
+       0.0106
+      ],
+      "chances": 164957,
+      "detections": 6617
+     }
+    },
+    "same": {
+     "found": {
+      "share": 0.1107,
+      "ci95": [
+       0.1031,
+       0.1189
+      ],
+      "chances": 110294,
+      "detections": 6617
+     },
+     "chance": {
+      "share": 0.0076,
+      "ci95": [
+       0.0069,
+       0.0083
+      ],
+      "chances": 110294,
+      "detections": 6617
+     }
+    },
+    "other_by_slot": {
+     "02:0": {
+      "found": {
+       "share": 0.0231,
+       "ci95": [
+        0.0201,
+        0.0261
+       ],
+       "chances": 24696,
+       "detections": 731
+      },
+      "chance": {
+       "share": 0.007,
+       "ci95": [
+        0.0051,
+        0.0094
+       ],
+       "chances": 24696,
+       "detections": 731
+      }
+     },
+     "02:1": {
+      "found": {
+       "share": 0.0152,
+       "ci95": [
+        0.0133,
+        0.017
+       ],
+       "chances": 62202,
+       "detections": 2671
+      },
+      "chance": {
+       "share": 0.0104,
+       "ci95": [
+        0.0088,
+        0.0121
+       ],
+       "chances": 62202,
+       "detections": 2671
+      }
+     },
+     "14:1": {
+      "found": {
+       "share": 0.0122,
+       "ci95": [
+        0.011,
+        0.0134
+       ],
+       "chances": 67057,
+       "detections": 2886
+      },
+      "chance": {
+       "share": 0.0112,
+       "ci95": [
+        0.0102,
+        0.0123
+       ],
+       "chances": 67057,
+       "detections": 2886
+      }
+     },
+     "14:2": {
+      "found": {
+       "share": 0.0042,
+       "ci95": [
+        0.002,
+        0.0067
+       ],
+       "chances": 11002,
+       "detections": 329
+      },
+      "chance": {
+       "share": 0.0005,
+       "ci95": [
+        0.0001,
+        0.001
+       ],
+       "chances": 11002,
+       "detections": 329
+      }
+     }
+    }
+   },
+   "10+": {
+    "other": {
+     "found": {
+      "share": 0.0534,
+      "ci95": [
+       0.045,
+       0.0619
+      ],
+      "chances": 159272,
+      "detections": 5540
+     },
+     "chance": {
+      "share": 0.0021,
+      "ci95": [
+       0.0017,
+       0.0026
+      ],
+      "chances": 159272,
+      "detections": 5540
+     }
+    },
+    "same": {
+     "found": {
+      "share": 0.0862,
+      "ci95": [
+       0.0764,
+       0.0959
+      ],
+      "chances": 90813,
+      "detections": 5540
+     },
+     "chance": {
+      "share": 0.0018,
+      "ci95": [
+       0.0013,
+       0.0023
+      ],
+      "chances": 90813,
+      "detections": 5540
+     }
+    },
+    "other_by_slot": {
+     "02:0": {
+      "found": {
+       "share": 0.0077,
+       "ci95": [
+        0.0059,
+        0.0099
+       ],
+       "chances": 27580,
+       "detections": 1120
+      },
+      "chance": {
+       "share": 0.0025,
+       "ci95": [
+        0.0017,
+        0.0034
+       ],
+       "chances": 27580,
+       "detections": 1120
+      }
+     },
+     "02:1": {
+      "found": {
+       "share": 0.0709,
+       "ci95": [
+        0.0601,
+        0.0838
+       ],
+       "chances": 42213,
+       "detections": 1312
+      },
+      "chance": {
+       "share": 0.0023,
+       "ci95": [
+        0.0013,
+        0.0035
+       ],
+       "chances": 42213,
+       "detections": 1312
+      }
+     },
+     "14:1": {
+      "found": {
+       "share": 0.0599,
+       "ci95": [
+        0.0522,
+        0.0691
+       ],
+       "chances": 52345,
+       "detections": 1987
+      },
+      "chance": {
+       "share": 0.0026,
+       "ci95": [
+        0.0018,
+        0.0035
+       ],
+       "chances": 52345,
+       "detections": 1987
+      }
+     },
+     "14:2": {
+      "found": {
+       "share": 0.0581,
+       "ci95": [
+        0.0337,
+        0.0882
+       ],
+       "chances": 37134,
+       "detections": 1121
+      },
+      "chance": {
+       "share": 0.0009,
+       "ci95": [
+        0.0005,
+        0.0014
+       ],
+       "chances": 37134,
+       "detections": 1121
+      }
+     }
+    }
+   }
+  },
+  "vessel_sized_by_km": {
+   "0.2-1": 49438,
+   "1-3": 12411,
+   "3-10": 13208,
+   "10+": 23904
+  },
+  "places_recurring": 68,
+  "places_recurring_chance": 13
+ },
+ "v2": {
+  "scenes_ok": 138,
+  "passes": 69,
+  "strong": 12192,
+  "strong_per_pass": 176.7,
+  "scored_water_km2": 976987,
+  "offset": {
+   "3-10": {
+    "east_m": 11.5,
+    "north_m": 6.0,
+    "size_m": 12.9,
+    "peak_pairs": 1248,
+    "typical_cell": 27.0
+   },
+   "10+": {
+    "east_m": 11.5,
+    "north_m": 5.2,
+    "size_m": 12.6,
+    "peak_pairs": 3426,
+    "typical_cell": 6.0
+   }
+  },
+  "recurrence": {
+   "3-10": {
+    "other": {
+     "found": {
+      "share": 0.0878,
+      "ci95": [
+       0.0816,
+       0.0928
+      ],
+      "chances": 165302,
+      "detections": 6634
+     },
+     "chance": {
+      "share": 0.0061,
+      "ci95": [
+       0.0055,
+       0.0067
+      ],
+      "chances": 165302,
+      "detections": 6634
+     }
+    },
+    "same": {
+     "found": {
+      "share": 0.1187,
+      "ci95": [
+       0.1116,
+       0.1265
+      ],
+      "chances": 110564,
+      "detections": 6634
+     },
+     "chance": {
+      "share": 0.0075,
+      "ci95": [
+       0.0065,
+       0.0084
+      ],
+      "chances": 110564,
+      "detections": 6634
+     }
+    },
+    "other_by_slot": {
+     "02:0": {
+      "found": {
+       "share": 0.0724,
+       "ci95": [
+        0.0652,
+        0.0807
+       ],
+       "chances": 24957,
+       "detections": 738
+      },
+      "chance": {
+       "share": 0.0034,
+       "ci95": [
+        0.0023,
+        0.0046
+       ],
+       "chances": 24957,
+       "detections": 738
+      }
+     },
+     "02:1": {
+      "found": {
+       "share": 0.0986,
+       "ci95": [
+        0.0908,
+        0.106
+       ],
+       "chances": 63246,
+       "detections": 2714
+      },
+      "chance": {
+       "share": 0.0073,
+       "ci95": [
+        0.0063,
+        0.0084
+       ],
+       "chances": 63246,
+       "detections": 2714
+      }
+     },
+     "14:1": {
+      "found": {
+       "share": 0.0958,
+       "ci95": [
+        0.09,
+        0.1022
+       ],
+       "chances": 66887,
+       "detections": 2875
+      },
+      "chance": {
+       "share": 0.0069,
+       "ci95": [
+        0.0063,
+        0.0075
+       ],
+       "chances": 66887,
+       "detections": 2875
+      }
+     },
+     "14:2": {
+      "found": {
+       "share": 0.0068,
+       "ci95": [
+        0.004,
+        0.0102
+       ],
+       "chances": 10212,
+       "detections": 307
+      },
+      "chance": {
+       "share": 0.0003,
+       "ci95": [
+        0.0,
+        0.0005
+       ],
+       "chances": 10212,
+       "detections": 307
+      }
+     }
+    }
+   },
+   "10+": {
+    "other": {
+     "found": {
+      "share": 0.1049,
+      "ci95": [
+       0.0932,
+       0.116
+      ],
+      "chances": 159222,
+      "detections": 5558
+     },
+     "chance": {
+      "share": 0.0017,
+      "ci95": [
+       0.0013,
+       0.0023
+      ],
+      "chances": 159222,
+      "detections": 5558
+     }
+    },
+    "same": {
+     "found": {
+      "share": 0.0996,
+      "ci95": [
+       0.0874,
+       0.1127
+      ],
+      "chances": 91048,
+      "detections": 5558
+     },
+     "chance": {
+      "share": 0.002,
+      "ci95": [
+       0.0015,
+       0.0026
+      ],
+      "chances": 91048,
+      "detections": 5558
+     }
+    },
+    "other_by_slot": {
+     "02:0": {
+      "found": {
+       "share": 0.0252,
+       "ci95": [
+        0.0213,
+        0.0293
+       ],
+       "chances": 27312,
+       "detections": 1119
+      },
+      "chance": {
+       "share": 0.0016,
+       "ci95": [
+        0.0009,
+        0.0026
+       ],
+       "chances": 27312,
+       "detections": 1119
+      }
+     },
+     "02:1": {
+      "found": {
+       "share": 0.1354,
+       "ci95": [
+        0.1206,
+        0.1492
+       ],
+       "chances": 41432,
+       "detections": 1295
+      },
+      "chance": {
+       "share": 0.0025,
+       "ci95": [
+        0.0013,
+        0.0044
+       ],
+       "chances": 41432,
+       "detections": 1295
+      }
+     },
+     "14:1": {
+      "found": {
+       "share": 0.0939,
+       "ci95": [
+        0.0827,
+        0.1073
+       ],
+       "chances": 53369,
+       "detections": 2025
+      },
+      "chance": {
+       "share": 0.0016,
+       "ci95": [
+        0.0012,
+        0.0021
+       ],
+       "chances": 53369,
+       "detections": 2025
+      }
+     },
+     "14:2": {
+      "found": {
+       "share": 0.1454,
+       "ci95": [
+        0.124,
+        0.1693
+       ],
+       "chances": 37109,
+       "detections": 1119
+      },
+      "chance": {
+       "share": 0.001,
+       "ci95": [
+        0.0007,
+        0.0014
+       ],
+       "chances": 37109,
+       "detections": 1119
+      }
+     }
+    }
+   }
+  },
+  "vessel_sized_by_km": {
+   "0.2-1": 36036,
+   "1-3": 12755,
+   "3-10": 13066,
+   "10+": 23352
+  },
+  "places_recurring": 150,
+  "places_recurring_chance": 15
+ }
+}

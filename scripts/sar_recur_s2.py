@@ -26,7 +26,10 @@ sys.path.insert(0, str(ROOT / "src"))
 
 import sar_scene  # noqa: E402
 import sar_survey as sv  # noqa: E402
-from sar_columns import DETECTOR_VERSION  # noqa: E402
+
+# Pinned: this study was done on v1. It also read images as v1 placed them, so
+# repeating it means checking out the commit it was published from.
+DETECTOR_VERSION = "v1"
 
 N_SITES = 15
 MIN_PASSES = 3

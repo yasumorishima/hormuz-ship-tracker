@@ -37,10 +37,12 @@ with cf.ThreadPoolExecutor(12) as ex: list(ex.map(get, want))
 # What the page should draw, counted here from the detections themselves and
 # not from the table the page reads: 3 km or more from shore and SNR over 20.
 truth = []
-for r in pq.read_table(hub / "sar/passes/v1/passes.parquet").to_pylist():
+# The page reads the newest version whose passes table is on the Hub.
+ver = next(v for v in ("v2", "v1") if (hub / f"sar/passes/{v}/passes.parquet").exists())
+for r in pq.read_table(hub / f"sar/passes/{ver}/passes.parquet").to_pylist():
     n, ids = 0, r["scene_ids"]
     for i in ids.split(",") if isinstance(ids, str) else ids:
-        for d in pq.read_table(hub / f"sar/det/v1/{i.strip()}.parquet").to_pylist():
+        for d in pq.read_table(hub / f"sar/det/{ver}/{i.strip()}.parquet").to_pylist():
             n += bool(d["vessel_sized"] and d["dist_to_land_km"] >= 3 and d["snr"] > 20)
     truth.append({"at": str(r["acq_time"]).replace("T", " ")[:16], "n": n})
 truth.sort(key=lambda t: t["at"])

@@ -22,7 +22,7 @@ HF dataset `yasumorishima/hormuz-ais` に積んで、GitHub Pages の地図（`d
   smoke も検証も秘密なしで回す（**本番キーをバグ探しに使わない**）。
 - 依存：`pip install -r requirements-test.txt`（SAR の依存も含む・`websockets==15.0.1` と `shapely==2.0.7` は固定のまま緩めない）。
   **`docs/` の画面を変えたら `.claude/skills/verify/SKILL.md` の手順で実際に動かす**（実データ・約 40 秒・公開前）。
-  検査は `tests.yml` と同じ `unittest.defaultTestLoader.discover("tests")`（12-26 時点で 224 件・skip 1 件でも赤扱い）＋ `python scripts/sar_smoke.py`（実シーン 1 枚）。
+  検査は `tests.yml` と同じ `unittest.defaultTestLoader.discover("tests")`（12-26 時点で 236 件・skip 1 件でも赤扱い）＋ `python scripts/sar_smoke.py`（実シーン 1 枚）。
   **検出器を触る PR は `python scripts/sar_diff.py --stored --scenes 4`（差 0 件が条件）と、変更の A/B 差分（予想を先に書く）を付ける**（`docs/sar_diff.md`）。
   `scripts/generate_sar_water_mask.py` はピーク約 4.4GB（コンテナなら回せる。RPi5 では回せなかった）。
 
@@ -33,7 +33,8 @@ HF dataset `yasumorishima/hormuz-ais` に積んで、GitHub Pages の地図（`d
 | AIS 収集 | `collect.yml`（15 分ごとの設定・実配信は best-effort）が aisstream に **30 分だけ**接続（12-22 までは 180 秒・1 隻 2 分ごとに 1 点・試行中）→ 陸地フィルタ → HF `raw/<日>/<HHMMSS>.parquet` |
 | 統合 | `compact.yml`（日次）が終わった日を `daily/<日>.parquet` へ＋データセットカードを HF へ（`push_card.py`） |
 | 公開 | `publish.yml`（3 時間ごと）が HF → 使い捨て SQLite（`positions` のみ）→ 描画 → `docs/` を commit。5 workflow（見張り含む）の enable を打ち直す（60 日停止対策） |
-| SAR | `sar-collect.yml`（日次 04:41 UTC）＝`src/sar_scene.py`（STAC＋SAS＋GCP 付き COG）→ `src/sar_detect.py`（ブロック中央値＋MAD の背景 → `bg + 10·sd` → 連結成分 → 形状）→ `src/sar_store.py`（HF `sar/det/v1/` と `sar/scenes/v1/` を 1 コミット） |
+| SAR | `sar-collect.yml`（日次 04:41 UTC）＝`src/sar_scene.py`（STAC＋SAS＋GCP 付き COG）→ `src/sar_detect.py`（ブロック中央値＋MAD の背景 → `bg + 10·sd` → 連結成分 → 形状）→ `src/sar_store.py`（HF `sar/det/v2/` と `sar/scenes/v2/` を 1 コミット） |
+| 海面の高さ | `data/geoid_egm96.tif`＝EGM96（NGA・public domain）の切り出し。レーダー画像の位置合わせに使う（v2） |
 | 陸マスク | `data/sar_water_mask.tif`＝ESA WorldCover v200 10m（**CC BY 4.0**）。生成器 `scripts/generate_sar_water_mask.py` |
 | 地図 | GitHub Pages（master の `/docs`）。サーバーなし。背景は同梱の Natural Earth 陸地（`docs/land_mask.geojson`・`data/` とバイト一致をテストで固定）。SAR 層＝最新パスの `sar/det/v1/` をブラウザが直接読む |
 | 見張り | `schedule-watch.yml`（15 分ごと・`actions: read`/`issues: write`/`contents: read`・secrets なし）＝`src/watch_schedules.py`。定時 workflow の連続失敗を Issue でメールする（下の「見張りの判定規則」） |
@@ -112,7 +113,11 @@ HF dataset `yasumorishima/hormuz-ais` に積んで、GitHub Pages の地図（`d
 1. **レーダーの位置の誤り**（12-26 判明・計画を先に commit・`docs/sar_geoloc.md`・`scripts/sar_geoloc.py`）：「同スロットだけで再出現する」ものの多くは、同じ物を軌道ごとに別の場所へ置いていただけだった。
    原因 ①山に当たった基準点（GCP・610〜1,600m）が、GDAL の滑らかな多項式で海まで引っ張る ②海面を楕円体の高さ 0 としている（実際は約 −32m・EGM96）。昇交は東・降交は西へずれる。
    大きさ＝3–10km で中央値 209m（99% 点 383m）・10km+ で 79m。直すと他スロットでの再出現 1.4% → 6.3%（偶然 1.0 → 0.7%・逆符号は 1.3%）。14:2x だけは変わらない。
-   **次**：`sar_scene.read_aoi` で GCP を海面の高さに動かし、検出器を v2 にして全シーンを処理し直す（`det/v1` は残す）。陸マスク・岸からの距離・再出現の印（100m・2 スロット）も同じ誤りを含む。
+   **直した＝検出器 v2**（12-26・計画を先に commit・`docs/sar_v2.md`・`scripts/sar_v2_eval.py`）：`sar_scene.read_scene` が基準点を海面（EGM96・`data/geoid_egm96.tif`）へ動かし、薄板スプラインで全点を通す（既定の多項式は最大 238m 外す）。
+   しきい値・陸マスクは同じ。上りと下りの食い違い 510m → 13m・他スロットの再出現 1.4% → 8.8%・1km 以内の検出 −27%・held-out 21/35。
+   **切り替えは自動**：v2 の表が HF に無い間、sar-collect は 09-09 から 1 回 90 枚まで処理し（2 回ほど・1 回 70 分前後）、全部試し終えたら places と passes を書く。地図は `sar/passes/v2/passes.parquet` があれば v2・無ければ v1（`common.js` `useVersion`・`for-v1`/`for-v2` の文も切り替わる）。その間 v1 に新しい通過は足されない。
+   この文書の評価値（距離帯・VH・再出現）と `docs/sar_survey.json` は **v1 の値**。`sar_diff.py --stored` は v2 が HF に入ってから使える。
+   **残り**：①14:2x の 3–10km だけ他スロットで再出現しない（0.7%） ②「recurring」は 10 パス固定なのでパスが増えるほど偶然も増える（11 月 1 → 12 月 15 地点／150）＝割合に直す ③v2 の印はバンダルアッバス沖に多く、光学画像では未確認。
    注釈 XML は `schema-product-vv` の href が RFI の報告を指すシーンがある → `/rfi/` と `rfi-` を外した所が本体。
 2. 錨地・構造物の切り分け（**11-23 済**・`docs/sar_recur_s2.md`）：最多再出現 15 地点を Sentinel-2 の 4 日分で盲検ラベル。
    固定物 11（45–92%）・錨地 3（ハサブ沖・ララク南・フジャイラ沖）・規則上「何もない」1（56.553E 26.965N・SNR 313・4 日とも 300–500m 外に大型船＝目で見れば錨地）、対照 15 は全部「何もない」。

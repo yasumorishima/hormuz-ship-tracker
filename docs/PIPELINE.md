@@ -273,8 +273,8 @@ not in the strait.
 Two tables, keyed by scene, under the detector's version:
 
 ```
-sar/det/v1/<scene_id>.parquet      one row per candidate
-sar/scenes/v1/<scene_id>.parquet   one row for the scene
+sar/det/v2/<scene_id>.parquet      one row per candidate
+sar/scenes/v2/<scene_id>.parquet   one row for the scene
 ```
 
 There is no ledger of what has been processed: a scene is done when its scene
@@ -345,12 +345,22 @@ GLO-90) drawn four times too tall, from `docs/terrain.gz`, which
 elsewhere. They stop one cell short of the sea, so the coastline is still the
 Natural Earth one, and if the file does not load the land is flat.
 
-**Positions near the coast are off by about 200 m** (found 2026-12-26,
+**In v1, positions near the coast are off by about 200 m** (found 2026-12-26,
 `docs/sar_geoloc.md`): tie points that fall on mountains drag the sea beside
 them, east in ascending passes and west in descending ones, and the sea is
 taken to be some 32 m higher than it is. Much of what recurred "in one slot
-only" was one object put in two places. The correction changes the detections
-and so needs a new detector version.
+only" was one object put in two places.
+
+**v2 is the same detector on an image placed at sea level** (`docs/sar_v2.md`).
+`sar_scene.read_scene` moves every tie point to sea level (EGM96, committed as
+`data/geoid_egm96.tif`) using the scene's annotation, and warps through all of
+them by thin plate spline; GDAL's default polynomial missed them by up to
+238 m. Ascending and descending detections of one thing now agree to 13 m, from
+510 m. When a new version starts, the collector goes back to 2026-09-09, up to
+90 scenes a run, and writes the places and passes tables only once every scene
+has been tried. The page reads the newest version that has a passes table, so
+it changes over whole and by itself. Figures elsewhere in this file, and
+`docs/sar_survey.json`, were measured on v1.
 
 The fall in the 14:1x slot was followed up the same day (`docs/sar_trend.md`):
 neither the sea nor the season explains it, and it sits in a few places.
