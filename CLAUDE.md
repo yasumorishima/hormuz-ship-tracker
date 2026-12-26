@@ -22,7 +22,7 @@ HF dataset `yasumorishima/hormuz-ais` に積んで、GitHub Pages の地図（`d
   smoke も検証も秘密なしで回す（**本番キーをバグ探しに使わない**）。
 - 依存：`pip install -r requirements-test.txt`（SAR の依存も含む・`websockets==15.0.1` と `shapely==2.0.7` は固定のまま緩めない）。
   **`docs/` の画面を変えたら `.claude/skills/verify/SKILL.md` の手順で実際に動かす**（実データ・約 40 秒・公開前）。
-  検査は `tests.yml` と同じ `unittest.defaultTestLoader.discover("tests")`（12-26 時点で 236 件・skip 1 件でも赤扱い）＋ `python scripts/sar_smoke.py`（実シーン 1 枚）。
+  検査は `tests.yml` と同じ `unittest.defaultTestLoader.discover("tests")`（12-26 時点で 238 件・skip 1 件でも赤扱い）＋ `python scripts/sar_smoke.py`（実シーン 1 枚）。
   **検出器を触る PR は `python scripts/sar_diff.py --stored --scenes 4`（差 0 件が条件）と、変更の A/B 差分（予想を先に書く）を付ける**（`docs/sar_diff.md`）。
   `scripts/generate_sar_water_mask.py` はピーク約 4.4GB（コンテナなら回せる。RPi5 では回せなかった）。
 
@@ -117,7 +117,8 @@ HF dataset `yasumorishima/hormuz-ais` に積んで、GitHub Pages の地図（`d
    しきい値・陸マスクは同じ。上りと下りの食い違い 510m → 13m・他スロットの再出現 1.4% → 8.8%・1km 以内の検出 −27%・held-out 21/35。
    **切り替えは自動**：v2 の表が HF に無い間、sar-collect は 09-09 から 1 回 90 枚まで処理し（2 回ほど・1 回 70 分前後）、全部試し終えたら places と passes を書く。地図は `sar/passes/v2/passes.parquet` があれば v2・無ければ v1（`common.js` `useVersion`・`for-v1`/`for-v2` の文も切り替わる）。その間 v1 に新しい通過は足されない。
    この文書の評価値（距離帯・VH・再出現）と `docs/sar_survey.json` は **v1 の値**。`sar_diff.py --stored` は v2 が HF に入ってから使える。
-   **残り**：①14:2x の 3–10km だけ他スロットで再出現しない（0.7%） ②「recurring」は 10 パス固定なのでパスが増えるほど偶然も増える（11 月 1 → 12 月 15 地点／150）＝割合に直す ③v2 の印はバンダルアッバス沖に多く、光学画像では未確認。
+   **残り**：①14:2x の 3–10km だけ他スロットで再出現しない（0.7%） ②v2 の印のうちバンダルアッバス沖の分は、光学画像では未確認。
+   **「recurring」の規則も直した**（12-26・`docs/sar_recur_flag.md` の second rule・`scripts/sar_flag_eval.py`）：10 パス固定は、パスが増えるほど偶然が増えた（11 月 1/36 → 12 月 17/150）。今は「地点の中心 100m 以内で 10 パス以上・見られたパスの 2 割以上・2 スロット以上」＝60 か所・偶然 0.25。固定した回数をしきい値にすると、データが増えたとき意味が変わる。
    注釈 XML は `schema-product-vv` の href が RFI の報告を指すシーンがある → `/rfi/` と `rfi-` を外した所が本体。
 2. 錨地・構造物の切り分け（**11-23 済**・`docs/sar_recur_s2.md`）：最多再出現 15 地点を Sentinel-2 の 4 日分で盲検ラベル。
    固定物 11（45–92%）・錨地 3（ハサブ沖・ララク南・フジャイラ沖）・規則上「何もない」1（56.553E 26.965N・SNR 313・4 日とも 300–500m 外に大型船＝目で見れば錨地）、対照 15 は全部「何もない」。
@@ -125,7 +126,7 @@ HF dataset `yasumorishima/hormuz-ais` に積んで、GitHub Pages の地図（`d
 3. 弱い検出（SNR≤20・外洋）の正体：再出現しない一過性。Sentinel-2 照合は移動船だと時刻差で無理。
 4. 地図の SAR 層：再出現フラグ（**11-23 実装**・`docs/sar_recur_flag.md`）。`src/sar_places.py` が全検出から地点表
    `sar/places/v1/places.parquet` を作り（sar-collect が 1 シーン以上書いた run の後に作り直す・失敗は run を赤に）、
-   10 パス以上かつ 2 スロット以上を「recurring」。地図は最新パスの強い検出のうち地点から 100m 以内をオレンジで別層に、
+   10 パス以上かつ 2 スロット以上（v2 からは見られたパスの 2 割以上も）を「recurring」。地図は最新パスの強い検出のうち地点から 100m 以内をオレンジで別層に、
    文言は「structure or an anchorage」「may still be a ship」（`test_site` で固定）。偶然（500m ずらし）では 1 地点・実データ 36 地点。
    places.parquet は 11-28 に HF で確認済み。地図のオレンジ層は 12-02 に目視確認（13 件）。
    （12-22 追加）**過去のパスを見る**：`sar/passes/v1/passes.parquet`（`sar_places.build_passes`・地点表と同じコミット・表が HF に無ければ新シーンが無くても作る）。

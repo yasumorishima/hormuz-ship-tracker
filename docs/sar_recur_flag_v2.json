@@ -1,0 +1,224 @@
+{
+ "passes": 69,
+ "draws": 20,
+ "first_half": {
+  "passes": 34,
+  "floor": 5,
+  "by_share": {
+   "0.0": {
+    "flagged": 144,
+    "chance": 9.15,
+    "ratio": 0.064
+   },
+   "0.2": {
+    "flagged": 139,
+    "chance": 6.35,
+    "ratio": 0.046
+   },
+   "0.3": {
+    "flagged": 92,
+    "chance": 1.0,
+    "ratio": 0.011
+   },
+   "0.4": {
+    "flagged": 47,
+    "chance": 0.05,
+    "ratio": 0.001
+   },
+   "0.5": {
+    "flagged": 23,
+    "chance": 0.0,
+    "ratio": 0.0
+   }
+  },
+  "first_rule": {
+   "flagged": 179,
+   "chance": 22.4,
+   "ratio": 0.125
+  }
+ },
+ "second_half": {
+  "passes": 35,
+  "floor": 5,
+  "by_share": {
+   "0.0": {
+    "flagged": 133,
+    "chance": 5.9,
+    "ratio": 0.044
+   },
+   "0.2": {
+    "flagged": 128,
+    "chance": 3.4,
+    "ratio": 0.027
+   },
+   "0.3": {
+    "flagged": 88,
+    "chance": 0.7,
+    "ratio": 0.008
+   },
+   "0.4": {
+    "flagged": 55,
+    "chance": 0.05,
+    "ratio": 0.001
+   },
+   "0.5": {
+    "flagged": 30,
+    "chance": 0.0,
+    "ratio": 0.0
+   }
+  },
+  "first_rule": {
+   "flagged": 167,
+   "chance": 13.5,
+   "ratio": 0.081
+  }
+ },
+ "all": {
+  "passes": 69,
+  "floor": 10,
+  "by_share": {
+   "0.0": {
+    "flagged": 63,
+    "chance": 0.6,
+    "ratio": 0.01
+   },
+   "0.2": {
+    "flagged": 60,
+    "chance": 0.25,
+    "ratio": 0.004
+   },
+   "0.3": {
+    "flagged": 46,
+    "chance": 0.0,
+    "ratio": 0.0
+   },
+   "0.4": {
+    "flagged": 25,
+    "chance": 0.0,
+    "ratio": 0.0
+   },
+   "0.5": {
+    "flagged": 21,
+    "chance": 0.0,
+    "ratio": 0.0
+   }
+  },
+  "first_rule": {
+   "flagged": 150,
+   "chance": 17.15,
+   "ratio": 0.114
+  }
+ },
+ "chosen_share": 0.2,
+ "first_rule_places_kept": [
+  60,
+  150
+ ],
+ "optical": [
+  {
+   "label": "intermittent",
+   "lon": 56.2672,
+   "lat": 26.2886,
+   "flagged": true,
+   "nearest_m": 60
+  },
+  {
+   "label": "fixed",
+   "lon": 56.0547,
+   "lat": 26.2442,
+   "flagged": true,
+   "nearest_m": 85
+  },
+  {
+   "label": "fixed",
+   "lon": 55.9792,
+   "lat": 26.3813,
+   "flagged": true,
+   "nearest_m": 73
+  },
+  {
+   "label": "fixed",
+   "lon": 55.7086,
+   "lat": 26.1937,
+   "flagged": true,
+   "nearest_m": 15
+  },
+  {
+   "label": "fixed",
+   "lon": 55.7057,
+   "lat": 26.1803,
+   "flagged": true,
+   "nearest_m": 7
+  },
+  {
+   "label": "fixed",
+   "lon": 55.9734,
+   "lat": 26.3875,
+   "flagged": true,
+   "nearest_m": 74
+  },
+  {
+   "label": "fixed",
+   "lon": 55.6973,
+   "lat": 26.1715,
+   "flagged": true,
+   "nearest_m": 30
+  },
+  {
+   "label": "fixed",
+   "lon": 55.9647,
+   "lat": 26.3964,
+   "flagged": true,
+   "nearest_m": 72
+  },
+  {
+   "label": "fixed",
+   "lon": 55.9673,
+   "lat": 26.414,
+   "flagged": true,
+   "nearest_m": 63
+  },
+  {
+   "label": "fixed",
+   "lon": 55.7322,
+   "lat": 26.1946,
+   "flagged": true,
+   "nearest_m": 12
+  },
+  {
+   "label": "nothing",
+   "lon": 56.553,
+   "lat": 26.9645,
+   "flagged": false,
+   "nearest_m": 141
+  },
+  {
+   "label": "fixed",
+   "lon": 55.7616,
+   "lat": 26.1759,
+   "flagged": true,
+   "nearest_m": 10
+  },
+  {
+   "label": "fixed",
+   "lon": 55.7545,
+   "lat": 26.166,
+   "flagged": true,
+   "nearest_m": 11
+  },
+  {
+   "label": "intermittent",
+   "lon": 56.2309,
+   "lat": 26.8563,
+   "flagged": true,
+   "nearest_m": 39
+  },
+  {
+   "label": "intermittent",
+   "lon": 56.4153,
+   "lat": 25.5886,
+   "flagged": false,
+   "nearest_m": 14969
+  }
+ ]
+}

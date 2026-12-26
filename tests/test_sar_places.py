@@ -1,7 +1,8 @@
 """Tests for the places table behind the map's "recurs here" flag.
 
 The rule is docs/sar_recur_flag.md: the map's default layer, linked at 100 m,
-flagged at 10 passes from 2 or more slots.
+flagged at 10 passes from 2 or more slots, if that is a fifth of the passes
+that could have seen the spot.
 """
 
 import sys
@@ -52,6 +53,32 @@ class PlacesTest(unittest.TestCase):
     def test_nine_passes_is_not_enough(self):
         pts = [(d, "02" if d % 2 else "14", self.LON, self.LAT, 50, 20, True) for d in range(1, 10)]
         self.assertFalse(bool(sar_places.build(*tables(pts)).recurring[0]))
+
+    def test_ten_passes_out_of_very_many_is_not_enough(self):
+        """A fixed count is reached by chance as passes add up."""
+        seen = [(d, "02" if d % 2 else "14", self.LON, self.LAT, 50, 20, True) for d in range(1, 11)]
+        det, scenes = tables(seen)
+        # The same slots looked 45 more times and found nothing there.
+        more = pd.DataFrame([{"scene_id": scene_id(d % 28 + 1, hh, p), "status": "ok",
+                              "acq_time": f"2026-11-01T{hh}:{'14' if hh == '02' else '24'}:00Z"}
+                             for d in range(23) for hh in ("02", "14") for p in ("S1A",)])
+        out = sar_places.build(det, pd.concat([scenes, more]))
+        self.assertEqual((int(out.n_passes[0]), int(out.n_looks[0])), (10, 56))
+        self.assertFalse(bool(out.recurring[0]))
+        out = sar_places.build(det, pd.concat([scenes, more[:30]]))
+        self.assertEqual(int(out.n_looks[0]), 40)
+        self.assertTrue(bool(out.recurring[0]))
+
+    def test_a_chain_of_neighbours_is_not_one_spot(self):
+        """An anchorage: a different berth each pass, each within the link of
+        the next. Joined end to end, but no one spot keeps being hit."""
+        step = 0.09 / sar_places.KM_PER_DEG_LON
+        pts = [(d, "02" if d % 2 else "14", self.LON + d * step, self.LAT, 50, 20, True)
+               for d in range(1, 21)]
+        out = sar_places.build(*tables(pts))
+        self.assertEqual(len(out), 1)
+        self.assertLess(int(out.n_passes[0]), 4)
+        self.assertFalse(bool(out.recurring[0]))
 
     def test_one_slot_only_is_never_flagged_however_often(self):
         """Slot-bound recurrence has no known cause; it must not be called a

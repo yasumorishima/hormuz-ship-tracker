@@ -8,17 +8,18 @@ The rule is docs/sar_recur_flag.md. In short:
   (`vessel_sized`, SNR > MAP_MIN_SNR, `dist_to_land_km` >= MAP_MIN_SHORE_KM,
   scenes with status `ok`)
 - they are single-linked at LINK_KM into places
-- a place seen in at least MIN_PASSES passes from at least MIN_SLOTS
-  acquisition slots is flagged
+- a place is flagged when at least MIN_PASSES passes, at least MIN_SHARE of
+  those that could have seen it, and at least MIN_SLOTS acquisition slots have a
+  detection within LINK_KM of its centre
 
 What the flag means is "a structure or an anchorage", never "not a ship": the
 optical check (docs/sar_recur_s2.md) found anchorages among the most recurring
 places.
 
-One file, `sar/places/v1/places.parquet`, rebuilt whole each time, so the map
+One file, `sar/places/v2/places.parquet`, rebuilt whole each time, so the map
 reads one small table instead of every pass ever made.
 
-A second one, `sar/passes/v1/passes.parquet`, goes up in the same commit: one
+A second one, `sar/passes/v2/passes.parquet`, goes up in the same commit: one
 row per pass with its count of the same strong detections, for the map's
 history. Counts are comparable within a `slot` only. The satellite comes back
 to the same track, so passes of one slot see the same water to within 1%;
@@ -43,9 +44,12 @@ logger = logging.getLogger("sar_places")
 
 LINK_KM = 0.1
 MIN_PASSES = 10
+# Of the passes that could have seen the spot. A fixed count alone is reached by
+# chance as passes add up: 17 of 150 places by December 2026.
+MIN_SHARE = 0.2
 MIN_SLOTS = 2
 PLACES_PATH = f"sar/places/{DETECTOR_VERSION}/places.parquet"
-COLUMNS = ["longitude", "latitude", "n_passes", "n_slots", "slots",
+COLUMNS = ["longitude", "latitude", "n_passes", "n_looks", "n_slots", "slots",
            "n_detections", "snr_median", "first_seen", "last_seen", "recurring"]
 PASSES_PATH = f"sar/passes/{DETECTOR_VERSION}/passes.parquet"
 PASS_COLUMNS = ["pass", "acq_time", "slot", "platform", "orbit_state", "scene_ids",
@@ -95,21 +99,35 @@ def strong(det, scenes):
     return d.reset_index(drop=True)
 
 
-def build(det, scenes, lon=None, lat=None):
+def build(det, scenes, lon=None, lat=None, min_passes=None, min_share=None):
     """One row per place. `lon`/`lat` replace the detections' positions (the
     chance check moves them); everything else is the detections' own."""
     import pandas as pd
+    min_passes = MIN_PASSES if min_passes is None else min_passes
+    min_share = MIN_SHARE if min_share is None else min_share
     d = strong(det, scenes)
     if lon is not None:
         d["longitude"], d["latitude"] = lon(d), lat(d)
     if d.empty:
         return pd.DataFrame(columns=COLUMNS)
+    ok = scenes[scenes.status == "ok"]
+    passes_in = {}
+    for sid, acq in zip(ok.scene_id, ok.acq_time):
+        passes_in.setdefault(slot_of(acq), set()).add(pass_of(sid))
     d["place"] = link(xy_km(d.longitude, d.latitude), LINK_KM)
-    g = d.groupby("place")
+    # Linking chains neighbours, so a crowded anchorage can be one long place.
+    # What is claimed is about one spot: only detections near its centre count.
+    centre = d.groupby("place")[["longitude", "latitude"]].transform("median")
+    off = xy_km(d.longitude, d.latitude) - xy_km(centre.longitude, centre.latitude)
+    d["clon"], d["clat"] = centre.longitude, centre.latitude
+    g = d[np.hypot(off[:, 0], off[:, 1]) <= LINK_KM].groupby("place")
     out = pd.DataFrame({
-        "longitude": g.longitude.median(),
-        "latitude": g.latitude.median(),
+        "longitude": g.clon.first(),
+        "latitude": g.clat.first(),
         "n_passes": g["pass"].nunique(),
+        # Passes of a slot see the same water, so this is how many could have
+        # seen the spot.
+        "n_looks": g.slot.agg(lambda s: sum(len(passes_in[x]) for x in set(s))),
         "n_slots": g.slot.nunique(),
         "slots": g.slot.agg(lambda s: ",".join(sorted(set(s)))),
         "n_detections": g.size(),
@@ -117,7 +135,8 @@ def build(det, scenes, lon=None, lat=None):
         "first_seen": g.acq.min(),
         "last_seen": g.acq.max(),
     })
-    out["recurring"] = (out.n_passes >= MIN_PASSES) & (out.n_slots >= MIN_SLOTS)
+    out["recurring"] = ((out.n_passes >= min_passes) & (out.n_slots >= MIN_SLOTS)
+                        & (out.n_passes >= min_share * out.n_looks))
     # Only places seen more than once are worth a row; a single detection is
     # not a place anyone needs to look up.
     out = out[out.n_passes >= 2].sort_values("n_passes", ascending=False)
@@ -149,13 +168,13 @@ def build_passes(det, scenes):
     return out.reset_index().sort_values("acq_time")[PASS_COLUMNS].reset_index(drop=True)
 
 
-def chance(det, scenes, km: float = 0.5, seed: int = 20261123):
+def chance(det, scenes, km: float = 0.5, seed: int = 20261123, **rule):
     """The same rule with every detection moved `km` in a random direction."""
     def moved(d):
         ang = np.random.default_rng(seed).uniform(0, 2 * np.pi, len(d))
         return (d.longitude + km * np.cos(ang) / KM_PER_DEG_LON,
                 d.latitude + km * np.sin(ang) / KM_PER_DEG_LAT)
-    return build(det, scenes, lon=lambda d: moved(d)[0], lat=lambda d: moved(d)[1])
+    return build(det, scenes, lon=lambda d: moved(d)[0], lat=lambda d: moved(d)[1], **rule)
 
 
 def read_hub(dest: Path, version: str = DETECTOR_VERSION):
