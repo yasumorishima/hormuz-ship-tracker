@@ -61,6 +61,16 @@ and does any of it come from the strait? Written before the first long window:
   stay green. Otherwise it goes back to three.
 - One vessel inside the strait is reported as one vessel, not as coverage.
 
+Added on 2026-12-26, with the first days already seen: from 12-23 10:46 UTC
+eleven windows in a row (5.5 hours of listening) were confirmed and then sent
+nothing. Three-minute windows had done that ten and thirteen times in a row in
+November, so it is not new, but nothing recorded whether the Gulf or the whole
+feed was silent. Since then an empty window is followed by up to 20 seconds of
+the whole world, counted and never stored (`worldwide_check` in the run's
+summary; 0 means the feed is down, `null` that it could not be asked). A day on
+which every check found the feed down is left out of the comparison and the
+trial runs a day longer; the days before the check count as they are.
+
 Consequences worth stating plainly:
 
 - Fleet composition, anchored ratio, port and flag breakdowns survive, but not

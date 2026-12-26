@@ -49,6 +49,16 @@ RECONNECT_BACKOFF_MAX_SEC = 15.0
 # three or four attempts, and is still bounded by the window (`remaining`).
 HANDSHAKE_TIMEOUT_SEC = 45.0
 
+# An empty window looks the same whether the Gulf has no receivers or the whole
+# feed has stopped. 2026-12-23 to 12-25: eleven windows of thirty minutes in a
+# row, subscription confirmed, nothing sent, and no way to tell which. So an
+# empty window is followed by a short look at the whole world: counted, never
+# stored. 19,261 positions came in 180 s on 2026-09-16, so a feed that works
+# answers in seconds.
+WORLD_BBOX = [[-90.0, -180.0], [90.0, 180.0]]
+WORLD_CHECK_SEC = 20.0
+WORLD_ENOUGH = 100
+
 
 async def collect_window(api_key: str, seconds: float) -> tuple[list[tuple], dict]:
     """Hold the connection for `seconds`, then return the rows and the counters."""
@@ -114,6 +124,39 @@ async def collect_window(api_key: str, seconds: float) -> tuple[list[tuple], dic
     return rows, summary
 
 
+async def positions_worldwide(api_key: str) -> int | None:
+    """How many positions the feed sends for the whole world, up to
+    WORLD_ENOUGH, in WORLD_CHECK_SEC. None if that could not be asked."""
+    count = 0
+    confirmed = False
+    try:
+        async with websockets.connect(STREAM_URL, open_timeout=HANDSHAKE_TIMEOUT_SEC) as ws:
+            await ws.send(subscribe_message(api_key, WORLD_BBOX))
+            deadline = time.monotonic() + WORLD_CHECK_SEC
+            while count < WORLD_ENOUGH and (left := deadline - time.monotonic()) > 0:
+                try:
+                    kind = json.loads(await asyncio.wait_for(ws.recv(), timeout=left)).get("MessageType")
+                except asyncio.TimeoutError:
+                    break
+                confirmed |= kind == "SubscriptionConfirmation"
+                count += kind == "PositionReport"
+    except (websockets.exceptions.WebSocketException, OSError, ValueError, AttributeError) as e:
+        # A diagnosis must never cost the run that asked for it.
+        logger.warning("worldwide check failed: %s", type(e).__name__)
+    return count if count or confirmed else None
+
+
+def why_empty(worldwide: int | None) -> str:
+    if worldwide is None:
+        return ("the check of the whole world could not be made, so whether the feed "
+                "is down or only silent here is unknown")
+    if worldwide:
+        return (f"the feed works elsewhere ({worldwide} positions worldwide in at most "
+                f"{WORLD_CHECK_SEC:.0f} s), so it has no coverage here right now")
+    return (f"the feed sent nothing for the whole world either in {WORLD_CHECK_SEC:.0f} s: "
+            "aisstream itself is down, and this window says nothing about the Gulf")
+
+
 def coverage(coords) -> dict:
     """Where the feed actually had something to say.
 
@@ -160,6 +203,9 @@ def main() -> int:
     started = datetime.now(timezone.utc)
     rows, summary = asyncio.run(collect_window(api_key, args.seconds))
     summary["started_utc"] = started.isoformat()
+    confirmed = summary["message_types"].get("SubscriptionConfirmation", 0)
+    if confirmed and not summary["position_reports"]:
+        summary["worldwide_check"] = asyncio.run(positions_worldwide(api_key))
 
     # Report what the window saw before attempting the upload: a failed
     # upload must not take the measurement with it.
@@ -174,18 +220,19 @@ def main() -> int:
 
     # An empty window has two very different causes and only one of them is
     # ours. If the subscription was confirmed and the stream then sent no
-    # positions, the feed has no receivers in this water — measured
+    # positions, that is not ours: no receivers in this water — measured
     # 2026-09-16: 19,261 positions worldwide in 180 s, none inside the strait.
     # Reddening every fifteen minutes over someone else's coverage teaches us
     # to stop reading the runs.
     # The same holds when the only positions it sent were on land (run 372,
     # 2026-11-30: one position, dropped by the land filter, and the run went
     # red): the filter did its job and the sea had nothing to report.
-    confirmed = summary["message_types"].get("SubscriptionConfirmation", 0)
     if confirmed and summary["position_reports"] == summary["dropped_on_land"]:
+        reason = (why_empty(summary["worldwide_check"]) if "worldwide_check" in summary
+                  else "the few positions it did send were on land")
         print("::warning::the subscription was confirmed and the stream sent no "
-              "positions at sea for this area: the feed has no coverage here "
-              "right now, which is not a fault in this pipeline", file=sys.stderr)
+              f"positions at sea for this area: {reason}. Not a fault in this pipeline",
+              file=sys.stderr)
         return 0
 
     print(f"window yielded {len(rows)} rows (< {args.min_rows})", file=sys.stderr)
