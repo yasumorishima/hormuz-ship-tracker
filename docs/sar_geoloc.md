@@ -45,3 +45,14 @@ detections of different slots together.
 - Anything between: partly, and the remainder stays unexplained.
 - Intervals are by resampling whole passes, not detections.
 - "The same place" still does not mean "not a ship": anchorages recur too.
+
+### Amendment, still before any height was read
+
+Our reader hands the tie points to GDAL, which fits one smooth polynomial
+through all of them; the error at a detection is therefore not simply the
+height at that spot. So the prediction is made in two steps: the detection goes
+back to its image pixel through the same GDAL transform, and forward to the
+ground through tie points that have each been moved to sea level
+(`(h − sea level) / tan(incidence)` towards the satellite), interpolated
+between them. Sea level is relative to the same surface as the heights; which
+one that is gets read off the tie points over open water.
