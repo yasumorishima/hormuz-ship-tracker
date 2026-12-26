@@ -158,21 +158,21 @@ def chance(det, scenes, km: float = 0.5, seed: int = 20261123):
     return build(det, scenes, lon=lambda d: moved(d)[0], lat=lambda d: moved(d)[1])
 
 
-def read_hub(dest: Path):
-    """Every detection and scene row on the Hub, by plain download."""
+def read_hub(dest: Path, version: str = DETECTOR_VERSION):
+    """Every detection and scene row of one version on the Hub, by plain download."""
     import pandas as pd
     from huggingface_hub import HfApi, hf_hub_download
 
     import sar_store
     files = [f for f in HfApi().list_repo_files(sar_store.REPO_ID, repo_type="dataset")
-             if f.startswith((f"sar/det/{DETECTOR_VERSION}/", f"sar/scenes/{DETECTOR_VERSION}/"))
+             if f.startswith((f"sar/det/{version}/", f"sar/scenes/{version}/"))
              and f.endswith(".parquet")]
     for f in files:
         hf_hub_download(sar_store.REPO_ID, f, repo_type="dataset", local_dir=dest)
     det = pd.concat([pd.read_parquet(p) for p in
-                     sorted((dest / "sar" / "det" / DETECTOR_VERSION).glob("*.parquet"))])
+                     sorted((dest / "sar" / "det" / version).glob("*.parquet"))])
     scenes = pd.concat([pd.read_parquet(p) for p in
-                        sorted((dest / "sar" / "scenes" / DETECTOR_VERSION).glob("*.parquet"))])
+                        sorted((dest / "sar" / "scenes" / version).glob("*.parquet"))])
     return det, scenes
 
 

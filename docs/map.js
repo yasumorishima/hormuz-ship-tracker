@@ -1,5 +1,5 @@
 import {
-  REPO, TREE, TYPES, typeOf, esc, listAll, SAR_MIN_SHORE_KM, SAR_MIN_SNR, SAR_SCENES,
+  REPO, TREE, TYPES, typeOf, esc, listAll, SAR_MIN_SHORE_KM, SAR_MIN_SNR, sarPath, useVersion,
   recurColour, tone, PLAY_HOURS, SAR_BOX, SAR_SCENE_COLUMNS, readRows, nearestPlace,
   readPlaces, readPasses, rowsFor, day, slotOf, label,
 } from './common.js';
@@ -186,8 +186,8 @@ const passOf = id => id.slice(0, 3) + id.slice(17, 25);
  * detections. */
 function passesNewestFirst(entries) {
   const ids = entries
-    .filter(e => e.type === 'file' && e.path.startsWith(SAR_SCENES) && e.path.endsWith('.parquet'))
-    .map(e => e.path.slice(SAR_SCENES.length, -'.parquet'.length));
+    .filter(e => e.type === 'file' && e.path.startsWith(sarPath('scenes')) && e.path.endsWith('.parquet'))
+    .map(e => e.path.slice(sarPath('scenes').length, -'.parquet'.length));
   const start = id => id.slice(17, 32);
   const byPass = new Map();
   for (const id of ids) {
@@ -208,7 +208,7 @@ async function newestSeenPass(entries, tries = 6) {
   for (const slices of passesNewestFirst(entries).slice(0, tries)) {
     const scenes = [];
     for (const id of slices) {
-      scenes.push(...await readRows(`${SAR_SCENES}${id}.parquet`, SAR_SCENE_COLUMNS));
+      scenes.push(...await readRows(`${sarPath('scenes')}${id}.parquet`, SAR_SCENE_COLUMNS));
     }
     const ok = scenes.filter(r => r.status === 'ok');
     if (ok.length) {
@@ -655,6 +655,7 @@ document.getElementById('tab-replay').addEventListener('click', () => setMode('r
 
 async function main() {
   const listing = await listAll(TREE);
+  useVersion(listing);
   // Neither layer waits for, or fails with, the other.
   await Promise.all([
     load(listing).catch(e => {

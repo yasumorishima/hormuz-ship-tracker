@@ -11,6 +11,11 @@ Two consequences drive the code below:
     code that reaches for `src.xy()` or `windows.from_bounds()` on the raw
     dataset gets pixel indices dressed up as degrees. The GCPs have to be
     handed to a WarpedVRT explicitly.
+  * Those GCPs sit at the height of the ground under them, mountains
+    included, and at zero over water that is really some 30 m below the
+    ellipsoid. Used as they come they put the sea beside a mountainous coast
+    about 200 m out (docs/sar_geoloc.md), so `read_scene` replaces them with
+    where sea level is.
   * A scene is a slice, not a map sheet. It usually covers part of the AOI
     and nothing says which part, so every read reports how much it covered.
 """
@@ -18,13 +23,17 @@ Two consequences drive the code below:
 import json
 import logging
 import math
+import tempfile
 import time
 import urllib.request
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import numpy as np
 import rasterio
+import rasterio.shutil
 from affine import Affine
+from rasterio.control import GroundControlPoint
 from rasterio.enums import Resampling
 from rasterio.errors import RasterioIOError, WindowError
 from rasterio.vrt import WarpedVRT
@@ -125,6 +134,65 @@ def sign(href: str, timeout: int = 30) -> str:
     return _get_json(SIGN_URL + href, timeout=timeout)["href"]
 
 
+GEOID_PATH = Path(__file__).resolve().parent.parent / "data" / "geoid_egm96.tif"
+_TIE_FIELDS = ("line", "pixel", "latitude", "longitude", "height", "incidenceAngle")
+
+
+def annotation_href(href: str) -> str:
+    """The annotation that belongs to a measurement file.
+
+    Derived from the image's own address and not taken from the catalogue: on
+    many scenes the catalogue's `schema-product-vv` points at the RFI report.
+    """
+    out = href.replace("/measurement/", "/annotation/").replace(".tiff", ".xml")
+    if out == href or not out.endswith(".xml"):
+        raise ValueError(f"cannot tell where the annotation of {href} is")
+    return out
+
+
+def parse_annotation(xml: bytes) -> tuple[np.ndarray, float]:
+    """The tie points, one row of `_TIE_FIELDS` each, and the heading in degrees."""
+    root = ET.fromstring(xml)
+    points = [[float(p.find(name).text) for name in _TIE_FIELDS]
+              for p in root.iter("geolocationGridPoint")]
+    heading = root.find(".//platformHeading")
+    if not points or heading is None:
+        raise ValueError("the annotation has no tie points or no heading")
+    return np.array(points), float(heading.text)
+
+
+def sea_height(lat, lon) -> np.ndarray:
+    """Height of mean sea level above the WGS84 ellipsoid, in metres (EGM96).
+
+    About -22 to -34 m over the strait. Raises outside the committed clip
+    rather than guessing: a scene placed with the wrong sea level looks fine.
+    """
+    from scipy.interpolate import RegularGridInterpolator
+    with rasterio.open(GEOID_PATH) as src:
+        geoid, t = src.read(1), src.transform
+    lats = t.f + t.e * (np.arange(geoid.shape[0]) + 0.5)
+    lons = t.c + t.a * (np.arange(geoid.shape[1]) + 0.5)
+    return RegularGridInterpolator((lats[::-1], lons), geoid[::-1])(np.c_[lat, lon])
+
+
+def sea_level_gcps(points: np.ndarray, heading: float) -> list[GroundControlPoint]:
+    """Each tie point moved to where sea level is for the same pixel.
+
+    A radar measures distance. For one pixel, a lower surface is met nearer to
+    the satellite by `dh / tan(incidence)`; the look direction is 90 degrees
+    right of the heading. Good to a couple of metres for the highest ground
+    here, and exact in the limit over the sea.
+    """
+    line, pixel, lat, lon, height, incidence = points.T
+    away_m = (height - sea_height(lat, lon)) / np.tan(np.radians(incidence))
+    look = math.radians(heading + 90.0)
+    m_per_deg = 111_320.0
+    x = lon - away_m * math.sin(look) / (m_per_deg * np.cos(np.radians(lat)))
+    y = lat - away_m * math.cos(look) / m_per_deg
+    return [GroundControlPoint(row=r, col=c, x=a, y=b)
+            for r, c, a, b in zip(line, pixel, x, y)]
+
+
 def aoi_window(vrt, bounds) -> Window | None:
     """The part of the warped scene that overlaps the AOI, or None.
 
@@ -145,8 +213,8 @@ def aoi_window(vrt, bounds) -> Window | None:
                   int(np.ceil(overlap.row_off + overlap.height)) - row_off)
 
 
-def read_aoi(source: str, bounds=None, res: float | None = None
-              ) -> tuple[np.ndarray, float]:
+def read_aoi(source: str, bounds=None, res: float | None = None,
+             gcps: list[GroundControlPoint] | None = None) -> tuple[np.ndarray, float]:
     """Resample one scene onto the AOI grid.
 
     Returns the amplitude image and the fraction of the AOI the scene
@@ -161,19 +229,33 @@ def read_aoi(source: str, bounds=None, res: float | None = None
     built, its own window is read, and the alignment onto the fixed AOI grid
     is a second, ordinary same-CRS resample. `tests/test_sar_geocode.py`
     pins this down with a synthetic scene whose answer is known.
+
+    `gcps` replaces the file's own (see `sea_level_gcps`). Either way the warp
+    goes through every one of them, by thin plate spline: GDAL's default is a
+    single second-order polynomial, which missed even sea-level tie points by
+    20 m in the median scene and by up to 238 m.
     """
+    if gcps is not None:
+        with tempfile.TemporaryDirectory() as tmp, rasterio.Env(**GDAL_OPTS):
+            # The image stays where it is; only the header around it is ours.
+            header = str(Path(tmp) / "scene.vrt")
+            rasterio.shutil.copy(source, header, driver="VRT")
+            with rasterio.open(header, "r+") as dst:
+                dst.gcps = (gcps, "EPSG:4326")
+            return read_aoi(header, bounds=bounds, res=res)
     bounds = bounds or aoi_bounds()
     res = res or AOI_RES_DEG
     transform, width, height = aoi_grid(bounds, res)
     dst = np.zeros((height, width), dtype=np.uint16)
     with rasterio.Env(**GDAL_OPTS), rasterio.open(source) as src:
-        gcps, gcp_crs = src.gcps
-        if src.crs is None and not gcps:
+        own, gcp_crs = src.gcps
+        if src.crs is None and not own:
             raise ValueError("scene has neither a CRS nor GCPs; cannot place it")
         kwargs = {"crs": "EPSG:4326", "resampling": Resampling.average,
                   "src_nodata": 0, "nodata": 0}
-        if gcps:
+        if own:
             kwargs["src_crs"] = gcp_crs
+            kwargs["SRC_METHOD"] = "GCP_TPS"
         with WarpedVRT(src, **kwargs) as vrt:
             window = aoi_window(vrt, bounds)
             if window is None or window.width < 1 or window.height < 1:
@@ -250,11 +332,17 @@ def read_scene(href: str, bounds=None, res: float | None = None,
     read. Retrying is not just for that: a SAS URL is good for about
     three quarters of an hour, so a retry that reused the first signature
     would eventually fail for a second reason. Each attempt gets its own.
+
+    The scene is placed at sea level from its annotation. If that cannot be
+    read the scene fails; it is never placed by the file's own GCPs instead,
+    because nothing in the result would say so.
     """
     last = None
     for attempt in range(1, attempts + 1):
         try:
-            return read_aoi("/vsicurl/" + sign(href), bounds=bounds, res=res)
+            with urllib.request.urlopen(sign(annotation_href(href)), timeout=60) as response:
+                gcps = sea_level_gcps(*parse_annotation(response.read()))
+            return read_aoi("/vsicurl/" + sign(href), bounds=bounds, res=res, gcps=gcps)
         except (RasterioIOError, OSError) as exc:
             last = exc
             logger.warning("read failed (attempt %d of %d): %s", attempt, attempts, exc)

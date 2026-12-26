@@ -174,23 +174,32 @@ a local background, and the result is written as two tables under the
 detector's version:
 
 ```
-sar/det/v1/<scene_id>.parquet      one row per candidate
-sar/scenes/v1/<scene_id>.parquet   one row for the scene, written even when
+sar/det/v2/<scene_id>.parquet      one row per candidate
+sar/scenes/v2/<scene_id>.parquet   one row for the scene, written even when
                                    nothing was found
 ```
+
+**Use v2.** In `v1`, positions within 10 km of land are typically about 200 m
+out (99th percentile 383 m), because heights of nearby mountains leaked into
+the placing of the image. `v2` is the same detector on correctly placed images,
+for every scene since 2026-09-09. It is being filled in from late December
+2026; `sar/passes/v2/passes.parquet` appears once it is complete. `v1` stays as
+it was and gets no new scenes. Method and checks: `docs/sar_geoloc.md` and
+`docs/sar_v2.md` in the repository.
 
 A third table is derived from those two and rebuilt whole after each run that
 writes a scene:
 
 ```
-sar/places/v1/places.parquet       one row per place strong detections
+sar/places/v2/places.parquet       one row per place strong detections
                                    (SNR > 20, 3 km or more from land) came
                                    back to in two or more passes
 ```
 
 `recurring` is true for a place seen in at least 10 passes from at least two
-acquisition geometries. That is the map's orange flag. Checked against
-Sentinel-2, such places are mostly platforms and sometimes anchorages, so
+acquisition geometries. That is the map's orange flag. The 15 most frequent
+places of `v1` were checked against Sentinel-2: 11 were fixed structures, 3
+anchorages. In `v2` about one flagged place in ten would be there by chance. So
 `recurring` means "a structure or an anchorage", never "not a ship". The rule
 and the optical check are in the repository: `docs/sar_recur_flag.md` and
 `docs/sar_recur_s2.md`.
@@ -198,7 +207,7 @@ and the optical check are in the repository: `docs/sar_recur_flag.md` and
 A fourth goes up in the same commit, for looking back over time:
 
 ```
-sar/passes/v1/passes.parquet       one row per satellite pass that saw the
+sar/passes/v2/passes.parquet       one row per satellite pass that saw the
                                    box, with `n_strong`, its count of the same
                                    strong detections
 ```
@@ -207,7 +216,7 @@ Compare `n_strong` within one `slot` only: passes of a slot follow one track
 and see the same water to within 1%, while the four slots see 30% to 96% of
 the box. It is not a ship count, and a low value can be weather: on all four
 tracks the count tended to be lower when `sea_median_dn` was higher (rank
-correlation −0.28 to −0.72 over 67 passes, 09-09 to 12-21).
+correlation −0.28 to −0.72 over 67 passes of `v1`, 09-09 to 12-21).
 
 These are **not** in the `configs` above, so the dataset viewer and a plain
 `load_dataset` will not show them; read them by path with `hf_hub_download`

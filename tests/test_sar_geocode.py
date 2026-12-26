@@ -134,5 +134,68 @@ class ReadPlacesTargetsCorrectly(unittest.TestCase):
         self.assertEqual(int(image.max()), 0)
 
 
+class TiePointsAreMovedToSeaLevel(unittest.TestCase):
+    """docs/sar_geoloc.md: used as they come, they put the sea 200 m out."""
+
+    def test_the_sea_is_below_the_ellipsoid_here(self):
+        # EGM96 at Khasab's latitude; and no guessing outside the clip.
+        self.assertAlmostEqual(float(sar_scene.sea_height(26.2, 56.0)[0]), -31.3, delta=0.5)
+        with self.assertRaises(ValueError):
+            sar_scene.sea_height(0.0, 0.0)
+
+    def _moved(self, height, heading, incidence=45.0):
+        point = np.array([[0, 0, 26.2, 56.0, height, incidence]], float)
+        gcp = sar_scene.sea_level_gcps(point, heading)[0]
+        return ((gcp.x - 56.0) * 111_320 * np.cos(np.radians(26.2)),
+                (gcp.y - 26.2) * 111_320)
+
+    def test_a_mountain_moves_back_towards_the_satellite(self):
+        # At 45 degrees the shift equals the height above the sea, 1,031 m.
+        # Ascending (heading -12) looks east, so back is west; descending
+        # (heading -168) looks west, so back is east.
+        east, north = self._moved(1000.0, 0.0)
+        self.assertAlmostEqual(east, -1031.3, delta=1)
+        self.assertAlmostEqual(north, 0.0, delta=1)
+        self.assertLess(self._moved(1000.0, -12.5)[0], -1000)
+        self.assertGreater(self._moved(1000.0, -167.5)[0], 1000)
+
+    def test_a_point_at_sea_level_stays(self):
+        height = float(sar_scene.sea_height(26.2, 56.0)[0])
+        self.assertLess(np.hypot(*self._moved(height, -12.5)), 0.01)
+
+    def test_the_annotation_is_found_from_the_image(self):
+        self.assertEqual(
+            sar_scene.annotation_href("https://x/a.SAFE/measurement/iw-vv.tiff"),
+            "https://x/a.SAFE/annotation/iw-vv.xml")
+        with self.assertRaises(ValueError):
+            sar_scene.annotation_href("https://x/iw-vv.tiff.zip")
+
+    def test_an_annotation_without_tie_points_is_an_error(self):
+        # What the catalogue's own link returns on many scenes.
+        with self.assertRaises(ValueError):
+            sar_scene.parse_annotation(b"<rfi><adsHeader/></rfi>")
+
+
+class GivenTiePointsAreUsed(ReadPlacesTargetsCorrectly):
+    def test_a_bend_no_polynomial_follows_is_followed(self):
+        """Tie points handed in replace the file's, and each is honoured.
+
+        The bend is local, like one mountain among sea points. GDAL's default
+        fit would spread it over the scene and miss the target beside it.
+        """
+        _synthetic_scene(self.path)
+        with rasterio.open(self.path) as src:
+            own = src.gcps[0]
+        at = min(own, key=lambda g: np.hypot(g.row - TARGET_ROW, g.col - TARGET_COL))
+        moved = [GroundControlPoint(row=g.row, col=g.col, x=g.x + (0.004 if g is at else 0), y=g.y)
+                 for g in own]
+        image, _ = sar_scene.read_aoi(self.path, gcps=moved)
+        transform = sar_scene.aoi_grid()[0]
+        row, col = np.unravel_index(int(np.argmax(image)), image.shape)
+        lon, lat = transform * (col + 0.5, row + 0.5)
+        self.assertAlmostEqual(lon, at.x + 0.004, delta=3 * RES)
+        self.assertAlmostEqual(lat, at.y, delta=3 * RES)
+
+
 if __name__ == "__main__":
     unittest.main()

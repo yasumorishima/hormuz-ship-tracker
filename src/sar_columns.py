@@ -21,7 +21,7 @@ AOI_VERSION = "v1"
 # Bumped whenever the detector's output could change for the same input.
 # It is part of the path in the dataset, so a new version does not overwrite
 # the old one and the two can be compared.
-DETECTOR_VERSION = "v1"
+DETECTOR_VERSION = "v2"
 
 # What the map draws by default; the other bands are there but switched off.
 # Measured over the 74 scenes on the Hub on 2026-11-07 (src/sar_survey.py,

@@ -78,13 +78,19 @@ class PageTest(unittest.TestCase):
 
     def test_the_radar_reads_the_detector_version_the_collector_writes(self):
         sys.path.insert(0, str(ROOT / "src"))
+        import sar_places
         from sar_columns import DETECTOR_VERSION
-        self.assertIn(f"const SAR_DET = 'sar/det/{DETECTOR_VERSION}/';", self.js)
+        self.assertIn(f"const SAR_VERSIONS = ['{DETECTOR_VERSION}',", self.js)
+        # The file the page switches on is the one the collector writes last.
+        self.assertIn("sar/passes/${v}/passes.parquet", self.js)
+        self.assertEqual(sar_places.PASSES_PATH, f"sar/passes/{DETECTOR_VERSION}/passes.parquet")
+        self.assertEqual(sar_places.PLACES_PATH, f"sar/places/{DETECTOR_VERSION}/places.parquet")
+        for table in ("places", "passes"):
+            self.assertIn(f"${{sarPath('{table}')}}{table}.parquet", self.js)
 
     def test_the_recurrence_flag_matches_the_table_the_collector_writes(self):
         sys.path.insert(0, str(ROOT / "src"))
         import sar_places
-        self.assertIn(f"const SAR_PLACES = '{sar_places.PLACES_PATH}';", self.js)
         m = re.search(r"^const SAR_RECUR_M = ([0-9.]+);$", self.js, re.M)
         self.assertIsNotNone(m, "SAR_RECUR_M is no longer a literal in map.js")
         self.assertEqual(float(m.group(1)), sar_places.LINK_KM * 1000)
@@ -92,7 +98,6 @@ class PageTest(unittest.TestCase):
     def test_the_history_reads_the_table_the_collector_writes(self):
         sys.path.insert(0, str(ROOT / "src"))
         import sar_places
-        self.assertIn(f"const SAR_PASSES = '{sar_places.PASSES_PATH}';", self.js)
         m = re.search(r"const SAR_PASS_COLUMNS = \[(.*?)\];", self.js, re.S)
         asked = re.findall(r"'(\w+)'", m.group(1))
         self.assertGreater(len(asked), 5)

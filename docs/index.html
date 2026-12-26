@@ -209,8 +209,9 @@
         Sentinel-1 satellite. It may be a ship or something else, so radar circles are <strong>not ships</strong>, and
         their number is not a number of ships. None of them is matched to an AIS identity.</dd>
       <dt><i class="ring again"></i>Orange circle</dt><dd>Radar has seen something strong here in ten or more passes, from
-        more than one angle. Checked against optical images, such spots are mostly platforms and sometimes anchorages,
-        where the one shown may still be a ship.</dd>
+        more than one angle: a platform, or an anchorage that different ships use in turn, so the one shown may still be
+        a ship. Only the 15 most frequent spots were checked against optical images. Where ships crowd, some spots
+        (about one in ten overall) earn the colour by chance.</dd>
       <dt><i class="frame"></i>Blue frame</dt><dd>The area searched by radar. One pass sees only part of it; where it did
         not look is unobserved, not empty.</dd>
       <dt><i class="frame dashed"></i>Dashed frame</dt><dd>The area in which ships' radio is listened for. It takes in the whole Gulf: zoom
@@ -235,9 +236,12 @@
       <li>A pass comes about <strong>once every two days</strong> and is <strong>one instant, not a track</strong>.
         Circles in two passes are not matched to each other.</li>
       <li>Circles also come and go because the satellite looked elsewhere.</li>
-      <li><strong>Positions are off</strong>, typically by about 200&nbsp;m within 10&nbsp;km of the shore and at worst
+      <li class="for-v1"><strong>Positions are off</strong>, typically by about 200&nbsp;m within 10&nbsp;km of the shore and at worst
         about 400&nbsp;m: heights of nearby mountains leak into the placing of the image. A correction is being made.
         <a href="https://github.com/yasumorishima/hormuz-ship-tracker/blob/master/docs/sar_geoloc.md">Details</a></li>
+      <li class="for-v2" hidden>Positions were corrected in December 2026, for every date shown. Before that, circles
+        near the shore were about 200&nbsp;m out.
+        <a href="https://github.com/yasumorishima/hormuz-ship-tracker/blob/master/docs/sar_v2.md">Details</a></li>
       <li>Only strong detections 3&nbsp;km or more from shore are shown at first. Within 1&nbsp;km of the shore, hills
         displaced by the radar are mixed with real hulls. Most weak detections are not confirmed by the radar's second
         channel. Nearer and weaker ones can be switched on in the list of radar layers.</li>
@@ -281,7 +285,7 @@
       <dt><i class="ship"></i>塗りつぶした点</dt><dd><strong>船</strong>。電波（AIS）で自分の位置を知らせてきたものです。色は船の種類。数は少なく、ほとんどがドバイ沖です。
         スライダーの日付に関係なく、いつも最新の受信分を出しています。</dd>
       <dt><i class="ring"></i>輪</dt><dd><strong>レーダーに写った、船くらいの大きさの物</strong>。船とは限らないので、輪の数は船の数ではありません。</dd>
-      <dt><i class="ring again"></i>オレンジの輪</dt><dd>10 回以上の通過で、違う角度からも同じ場所に写った物。海上の施設が多く、錨地のこともあります。写っているのは船かもしれません。</dd>
+      <dt><i class="ring again"></i>オレンジの輪</dt><dd>10 回以上の通過で、違う角度からも同じ場所に写った物。海上の施設か、船が入れ替わりながら泊まる錨地で、写っているのは船かもしれません。光学画像で確かめたのは、最も多く写った 15 か所だけです。船が混み合う所では、偶然この色になる場所もあります（全体の 1 割ほど）。</dd>
       <dt><i class="frame"></i>青い枠</dt><dd>レーダーで調べている範囲。1 回の通過で見えるのは一部で、見ていない所は「何もない」のではなく「分からない」です。</dd>
       <dt><i class="frame dashed"></i>点線の枠</dt><dd>船の電波を受信する対象の範囲。ペルシャ湾全体なので、縮小すると見えます。</dd>
       <dt>薄くなる</dt><dd>輪は写った場所に残り、次の通過まで少しずつ薄くなります。その間は観測がないためです。</dd>
@@ -301,7 +305,8 @@
         海峡の真ん中の船の電波は、陸の受信機に届きません。地図にいない船は「いない」のではなく「分からない」です。</li>
       <li>衛星が通るのは 2 日に 1 回ほどで、写るのは一瞬です。別の日の輪どうしが同じ物かどうかは分かりません。</li>
       <li>最初に出すのは、岸から 3km 以上離れた、強く写った物だけです。岸の近くは山の写り込みと船が混ざり、弱いものは確かめられないものが大半です。</li>
-      <li><strong>輪の位置にはずれがあります</strong>。岸から 10km 以内で 200m ほど、大きい所で 400m ほどです。近くの山の高さが、画像の位置合わせに混ざるためです。修正中です。</li>
+      <li class="for-v1"><strong>輪の位置にはずれがあります</strong>。岸から 10km 以内で 200m ほど、大きい所で 400m ほどです。近くの山の高さが、画像の位置合わせに混ざるためです。修正中です。</li>
+      <li class="for-v2" hidden>輪の位置は 2026 年 12 月に直しました（表示できるすべての日付）。それまでは、岸の近くで 200m ほどずれていました。</li>
       <li>沖の強い輪にも、毎回同じ場所に出るものがあります。錨地や海上の施設のほか、レーダーの見る角度による見かけの物もあります。</li>
       <li>通過ごとの数の移り変わりは「How the radar count has changed」のグラフにあります。比べてよいのは同じグラフの中だけです。
         海が荒れると写る数が減るので、数が減っても船が減ったとは言えません。</li>

@@ -72,21 +72,32 @@ export async function listAll(url) {
 // Both are held equal to sar_columns by tests/test_site.py.
 export const SAR_MIN_SHORE_KM = 3;
 export const SAR_MIN_SNR = 20;
-export const SAR_DET = 'sar/det/v1/';
-export const SAR_SCENES = 'sar/scenes/v1/';
+// The detector version read. A new one is filled in over a day or two; its
+// passes table is written last (src/sar_collect.py), so the page moves to it
+// when that file appears and reads the whole of the old one until then. Held
+// equal to sar_columns by tests/test_site.py.
+export const SAR_VERSIONS = ['v2', 'v1'];
+let version = SAR_VERSIONS.at(-1);
+export const sarPath = kind => `sar/${kind}/${version}/`;
+export function useVersion(listing) {
+  const have = new Set(listing.map(e => e.path));
+  version = SAR_VERSIONS.find(v => have.has(`sar/passes/${v}/passes.parquet`)) || version;
+  // What is only true of one version is marked `for-v1` or `for-v2` in the page.
+  for (const v of SAR_VERSIONS) {
+    for (const el of document.querySelectorAll(`.for-${v}`)) el.hidden = v !== version;
+  }
+}
 // Places strong detections keep returning to (src/sar_places.py; rule in
 // docs/sar_recur_flag.md). A latest-pass detection within SAR_RECUR_M of a
 // flagged place is drawn apart: "a structure or an anchorage" — never "not a
 // ship", because anchorages recur too (docs/sar_recur_s2.md). Held equal to
 // sar_places by tests/test_site.py.
-export const SAR_PLACES = 'sar/places/v1/places.parquet';
 export const SAR_RECUR_M = 100;
 export const recurColour = () => tone('#e9a23b');
 // One row per pass (src/sar_places.py build_passes), for looking back. Counts
 // are compared within a `slot` only: passes of one slot follow the same track
 // and see the same water to within 1%, while the four slots see 30% to 96% of
 // the box.
-export const SAR_PASSES = 'sar/passes/v1/passes.parquet';
 export const SAR_PASS_COLUMNS = ['pass', 'acq_time', 'slot', 'platform', 'orbit_state', 'scene_ids',
                           'aoi_covered_frac', 'sea_median_dn', 'n_strong'];
 // How far the clock moves per tick of the play button: a day in about 1.2 s.
@@ -119,9 +130,10 @@ export function nearestPlace(places, lat, lon) {
 /** Flagged places, or null when the table is missing or unreadable — the
  * layer then draws exactly as it did before the flag existed. */
 export async function readPlaces(listing) {
-  if (!listing.some(e => e.type === 'file' && e.path === SAR_PLACES)) return null;
+  const path = `${sarPath('places')}places.parquet`;
+  if (!listing.some(e => e.type === 'file' && e.path === path)) return null;
   try {
-    const rows = await readRows(SAR_PLACES, ['longitude', 'latitude', 'n_passes', 'n_slots',
+    const rows = await readRows(path, ['longitude', 'latitude', 'n_passes', 'n_slots',
       'first_seen', 'last_seen', 'recurring']);
     return rows.filter(p => p.recurring).map(p => ({ ...p,
       n_passes: Number(p.n_passes), n_slots: Number(p.n_slots),
@@ -135,9 +147,10 @@ export async function readPlaces(listing) {
 /** Every pass on record, oldest first, or [] when the table is missing or
  * unreadable — the page then shows the newest pass only, as it used to. */
 export async function readPasses(listing) {
-  if (!listing.some(e => e.type === 'file' && e.path === SAR_PASSES)) return [];
+  const path = `${sarPath('passes')}passes.parquet`;
+  if (!listing.some(e => e.type === 'file' && e.path === path)) return [];
   try {
-    return (await readRows(SAR_PASSES, SAR_PASS_COLUMNS)).map(p => ({
+    return (await readRows(path, SAR_PASS_COLUMNS)).map(p => ({
       pass: String(p.pass), when: String(p.acq_time), slot: String(p.slot),
       orbit: String(p.orbit_state), ids: String(p.scene_ids).split(','),
       covered: Number(p.aoi_covered_frac), sea: Number(p.sea_median_dn),
@@ -151,7 +164,7 @@ export async function readPasses(listing) {
 export const rowsOfPass = new Map();
 export async function rowsFor(p) {
   if (!rowsOfPass.has(p.pass)) {
-    const parts = await Promise.all(p.ids.map(id => readRows(`${SAR_DET}${id}.parquet`, SAR_COLUMNS)));
+    const parts = await Promise.all(p.ids.map(id => readRows(`${sarPath('det')}${id}.parquet`, SAR_COLUMNS)));
     rowsOfPass.set(p.pass, parts.flat());
   }
   return rowsOfPass.get(p.pass);

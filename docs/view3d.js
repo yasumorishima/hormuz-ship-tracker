@@ -5,7 +5,8 @@
 
 import * as THREE from './vendor/three-0.170.0.js';
 import { SAR_BOX, SAR_MIN_SHORE_KM, SAR_MIN_SNR, TREE, TYPES, esc, isLight, label,
-  listAll, nearestPlace, readPasses, readPlaces, recurColour, rowsFor, tone, typeOf } from './common.js';
+  listAll, nearestPlace, readPasses, readPlaces, recurColour, rowsFor, tone, typeOf,
+  useVersion } from './common.js';
 import { HOUR, MAX_KN, dateMarks, km } from './replay.js';
 
 const $ = id => document.getElementById(id);
@@ -465,6 +466,7 @@ const radarView = {
     + `<i style="background:${recurColour()}"></i>Recurs in the same place<span class="wide"><hr>Bigger disc: longer object</span>`,
   async load() {
     const listing = await listAll(TREE);
+    useVersion(listing);
     [this.passes, this.places] = await Promise.all([readPasses(listing), readPlaces(listing)]);
     if (!this.passes.length) throw new Error('the table of radar passes is not there');
     this.passes.sort((a, b) => (a.when < b.when ? -1 : 1));

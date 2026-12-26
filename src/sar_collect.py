@@ -37,6 +37,19 @@ MIN_COVERED = 0.02
 DEFAULT_HOURS = 504.0
 DEFAULT_MAX_SCENES = 6
 
+# A new detector version starts with nothing on the Hub, and has to go back to
+# the first scene the old one did. Until its tables exist the window reaches
+# there and a run takes more: about two runs for the 155 scenes of the first
+# such change. The tables are what the map switches on (docs/common.js
+# `useVersion`), so they are not written until every scene has been tried;
+# until then the map stays with the old version, whole, instead of showing a
+# new one with holes.
+BACKFILL_FROM = "2026-09-09T00:00:00+00:00"
+BACKFILL_SCENES = 90
+# Scenes that may fail and still let the switch happen: one unreadable file
+# must not hold it up, an outage must.
+BACKFILL_MAX_FAILED = 3
+
 # A scene that fails is retried on every run until it leaves the window, and
 # used to turn all of those runs red: one broken file, three weeks of failures
 # hiding anything else that broke. So it is red while it is new enough to be
@@ -104,9 +117,6 @@ def main(argv=None) -> int:
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
     now = datetime.now(timezone.utc)
-    start = (now - timedelta(hours=args.hours)).isoformat(timespec="seconds")
-    scenes = sar_scene.search(start, now.isoformat(timespec="seconds"))
-
     # A dry run still reads the ledger (the listing needs no token), so it
     # shows what the scheduled run would do rather than the oldest scenes in
     # the window. Only --redo ignores it; to redo everything in the window,
@@ -116,6 +126,12 @@ def main(argv=None) -> int:
     # Built here from what is already on the Hub, so a table the map has just
     # started to read does not wait for the next satellite pass to exist.
     tables_missing = not {sar_places.PLACES_PATH, sar_places.PASSES_PATH} <= set(files)
+    if tables_missing:
+        since = now - datetime.fromisoformat(BACKFILL_FROM)
+        args.hours = max(args.hours, since.total_seconds() / 3600)
+        args.max_scenes = max(args.max_scenes, BACKFILL_SCENES)
+    start = (now - timedelta(hours=args.hours)).isoformat(timespec="seconds")
+    scenes = sar_scene.search(start, now.isoformat(timespec="seconds"))
     todo = select(scenes, already, args.max_scenes)
     pending = len([s for s in scenes if s["scene_id"] not in already])
     logger.info("%d scenes in the window, %d already done, %d to do, %d left for later",
@@ -161,7 +177,11 @@ def main(argv=None) -> int:
     # every detection on the Hub, so they are rebuilt whenever a scene was
     # written. A failure here is a failed run: a stale table would quietly
     # flag yesterday's places.
-    if (summary["scenes_processed"] or tables_missing) and not args.dry_run:
+    backfilling = tables_missing and (pending > len(todo)
+                                      or len(summary["failed"]) > BACKFILL_MAX_FAILED)
+    if backfilling:
+        summary["backfill_left"] = pending - summary["scenes_processed"]
+    if (summary["scenes_processed"] or tables_missing) and not backfilling and not args.dry_run:
         try:
             summary["places"] = sar_places.refresh()
         except Exception as exc:                      # noqa: BLE001
