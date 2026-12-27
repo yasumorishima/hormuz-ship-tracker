@@ -302,18 +302,18 @@ kilometre of the shore. A count of them is not a count of ships.
 ### Looking back over past passes
 
 The map opens on the newest pass and can be moved to any earlier one.
-`sar/passes/v1/passes.parquet` (`build_passes` in `src/sar_places.py`) holds
+`sar/passes/v2/passes.parquet` (`build_passes` in `src/sar_places.py`) holds
 one row per pass, so the browser reads one table instead of every scene file.
 
 The charts are split by acquisition slot because that is what makes two counts
-comparable. Measured 2026-12-22 over 67 passes (09-09 to 12-21):
+comparable. Measured 2026-12-27 on v2, over 71 passes (09-09 to 12-27):
 
 | slot (UTC) | passes | box seen | strong detections, median (range) | rank correlation with sea brightness |
 |---|---:|---:|---:|---:|
-| 02:0x | 15 | 62% | 121 (60–187) | −0.61 (p = 0.02) |
-| 02:1x | 18 | 64–66% | 217 (168–311) | −0.34 (p = 0.16) |
-| 14:1x | 17 | 94–96% | 268 (226–360) | −0.28 (p = 0.27) |
-| 14:2x | 17 | 30% | 77 (49–134) | −0.72 (p < 0.01) |
+| 02:0x | 16 | 62% | 123 (61–184) | −0.37 (p = 0.16) |
+| 02:1x | 19 | 64–66% | 216 (166–302) | −0.46 (p = 0.05) |
+| 14:1x | 18 | 94–96% | 262 (221–361) | −0.28 (p = 0.26) |
+| 14:2x | 18 | 30% | 74 (46–142) | −0.71 (p < 0.01) |
 
 Within a slot the scored water stays within 1%. Sea brightness
 (`sea_median_dn`) rises with wind, and the detector's threshold rises with it,
@@ -362,7 +362,9 @@ them by thin plate spline; GDAL's default polynomial missed them by up to
 510 m. When a new version starts, the collector goes back to 2026-09-09, up to
 90 scenes a run, and writes the places and passes tables only once every scene
 has been tried. The page reads the newest version that has a passes table, so
-it changes over whole and by itself. Figures elsewhere in this file, and
+it changes over whole and by itself. For v2 that took two daily runs (90 scenes
+in 30 minutes, 70 in 42) and happened on 2026-12-27: 160 scenes, none failed,
+none missing against the catalogue. Figures elsewhere in this file, and
 `docs/sar_survey.json`, were measured on v1.
 
 The fall in the 14:1x slot was followed up the same day (`docs/sar_trend.md`):

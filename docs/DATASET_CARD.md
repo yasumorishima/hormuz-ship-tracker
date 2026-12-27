@@ -182,9 +182,8 @@ sar/scenes/v2/<scene_id>.parquet   one row for the scene, written even when
 **Use v2.** In `v1`, positions within 10 km of land are typically about 200 m
 out (99th percentile 383 m), because heights of nearby mountains leaked into
 the placing of the image. `v2` is the same detector on correctly placed images,
-for every scene since 2026-09-09. It is being filled in from late December
-2026; `sar/passes/v2/passes.parquet` appears once it is complete. `v1` stays as
-it was and gets no new scenes. Method and checks: `docs/sar_geoloc.md` and
+for every scene since 2026-09-09; it has been complete since 2026-12-27. `v1`
+stays as it was, ends on 2026-12-24 and gets no new scenes. Method and checks: `docs/sar_geoloc.md` and
 `docs/sar_v2.md` in the repository.
 
 A third table is derived from those two and rebuilt whole after each run that
@@ -217,7 +216,7 @@ Compare `n_strong` within one `slot` only: passes of a slot follow one track
 and see the same water to within 1%, while the four slots see 30% to 96% of
 the box. It is not a ship count, and a low value can be weather: on all four
 tracks the count tended to be lower when `sea_median_dn` was higher (rank
-correlation −0.28 to −0.72 over 67 passes of `v1`, 09-09 to 12-21).
+correlation −0.28 to −0.71 over 71 passes, 09-09 to 12-27).
 
 These are **not** in the `configs` above, so the dataset viewer and a plain
 `load_dataset` will not show them; read them by path with `hf_hub_download`

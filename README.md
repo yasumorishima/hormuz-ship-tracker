@@ -56,8 +56,8 @@ transmitting — including the ships that would rather not be seen, which in
 this strait is not a hypothetical.
 
 A pass comes **about once every two days** (two satellites), the imagery is
-free and needs no account: **155 scenes from 2026-09-09 to 12-24** so far
-(checked against the catalogue on 2026-12-26: none missing up to that date). A 200 km box is
+free and needs no account: **160 scenes from 2026-09-09 to 12-27** so far
+(checked against the catalogue on 2026-12-27: none missing up to that date). A 200 km box is
 cut out of each 702 MB file by byte range, and vessel-sized bright objects are
 picked out against a local background. The [live map](https://yasumorishima.github.io/hormuz-ship-tracker/)
 draws the latest pass, and a time slider plays through the earlier ones,
@@ -68,13 +68,12 @@ The same two are in [3D](https://yasumorishima.github.io/hormuz-ship-tracker/3d.
 beside the real mountains, drawn four times too tall (Copernicus DEM).
 
 > [!NOTE]
-> **Positions near the shore were wrong until late December 2026, and are being
-> corrected.** Within 10 km of land, circles were typically about 200 m out,
+> **Positions near the shore were wrong until 27 December 2026. They are now
+> corrected, for every date.** Within 10 km of land, circles were typically about 200 m out,
 > because the heights of nearby mountains leaked into the placing of the image.
 > With that fixed, the same objects seen from opposite directions agree to 13 m
-> instead of 511 m. Every scene is being processed again, which takes a few
-> days; the map changes over by itself once all are done, and says which it is
-> showing. How it was found and checked:
+> instead of 511 m. Every scene since September has been processed again.
+> How it was found and checked:
 > [docs/sar_geoloc.md](docs/sar_geoloc.md), [docs/sar_v2.md](docs/sar_v2.md).
 > The figures below were measured before the correction unless they say so.
 
@@ -88,7 +87,7 @@ frequent such spots were checked against Sentinel-2 optical images: 11 were
 platforms of one offshore oil field, 3 were anchorages. The map draws spots like
 these in orange ("structure or anchorage"). On the corrected positions a spot
 has to show up in ten passes and in a fifth of those that could see it, which
-leaves 60 spots, fewer than one of them expected by chance
+leaves 58 spots (27 December), fewer than one of them expected by chance
 ([docs/sar_recur_flag.md](docs/sar_recur_flag.md)).
 
 Checked against AIS itself, off Dubai — the one patch of water where this
@@ -105,7 +104,8 @@ ship with its transponder off, and this data cannot tell them apart.
 
 The first thing the history showed is a fall. On the track that sees most of
 the box, strong detections went **from about 314 a pass over the first six
-passes to 239 over the last six** (10 September to 21 December), 11% a month. It is not the sea state,
+passes to 239 over the last six** (10 September to 21 December), 11% a month; counted
+again on the corrected positions, to 24 December, from 317 to 235. It is not the sea state,
 it is concentrated in a few places, and the other tracks see it there too; on
 the same track a year earlier the count rose slightly, so it is not simply the
 season. These are bright objects and not a ship count, one earlier year is not
