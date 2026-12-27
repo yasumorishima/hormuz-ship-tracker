@@ -41,6 +41,7 @@
   .replaying .live, body:not(.replaying) .old { display: none !important; }
   h1, h2, h3, p, ul, dl, dd { margin: 0; }
   h1 { font-size: 20px; line-height: 1.4; }
+  h1 [lang="ja"] { word-break: keep-all; }
   h2 { font-size: 16px; line-height: 1.5; }
   h3 { font-size: 15px; line-height: 1.5; margin-top: 14px; }
   a { color: var(--accent); }
@@ -160,7 +161,7 @@
 <body>
 <header>
   <div class="title pad">
-    <h1><span lang="ja">ホルムズ海峡の船とレーダー</span><span lang="en">Strait of Hormuz: ships and radar</span></h1>
+    <h1><span lang="ja">ホルムズ海峡の<wbr>船とレーダー</span><span lang="en">Strait of Hormuz: ships and radar</span></h1>
     <button type="button" id="lang" data-ja="English" data-en="日本語">English</button>
   </div>
   <p class="notice pad live"><span lang="ja">いまの船の動きではありません。輪は、レーダーに写った「船くらいの大きさの物」で、数は船の数ではありません。</span><span lang="en">Samples, not live traffic. Circles are things the size of a ship in a radar image. They are <strong>not ships</strong>, and their number is not a number of ships.</span></p>
@@ -223,7 +224,7 @@
       </div><b id="n-again">–</b></li>
       <li><i class="mark ship"></i><div>
         <strong lang="ja">塗った丸</strong><strong lang="en">Filled dot</strong>
-        <span lang="ja">自分の場所を電波（AIS）で知らせた船。ほとんどがドバイの沖です。日付を動かしても、いつも最後に届いた分を出します。色は船の種類です</span>
+        <span lang="ja">自分の場所を電波（AIS）で知らせた船。ほとんどがドバイの沖です。日付を動かしても、いつも最後に届いた分を出します。色は船の種類です。</span>
         <span lang="en">A ship that said by radio (AIS) where it was, mostly off Dubai. Always the latest collected, whatever date the slider shows. The colour is its type.</span>
         <span id="status"><span lang="ja">読み込んでいます</span><span lang="en">Loading positions from the dataset…</span></span>
         <div class="types"></div>
