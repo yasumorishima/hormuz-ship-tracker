@@ -36,7 +36,7 @@ HF dataset `yasumorishima/hormuz-ais` に積んで、GitHub Pages の地図（`d
 | SAR | `sar-collect.yml`（日次 04:41 UTC）＝`src/sar_scene.py`（STAC＋SAS＋GCP 付き COG）→ `src/sar_detect.py`（ブロック中央値＋MAD の背景 → `bg + 10·sd` → 連結成分 → 形状）→ `src/sar_store.py`（HF `sar/det/v2/` と `sar/scenes/v2/` を 1 コミット） |
 | 海面の高さ | `data/geoid_egm96.tif`＝EGM96（NGA・public domain）の切り出し。レーダー画像の位置合わせに使う（v2） |
 | 陸マスク | `data/sar_water_mask.tif`＝ESA WorldCover v200 10m（**CC BY 4.0**）。生成器 `scripts/generate_sar_water_mask.py` |
-| 地図 | GitHub Pages（master の `/docs`）。サーバーなし。背景は同梱の Natural Earth 陸地（`docs/land_mask.geojson`・`data/` とバイト一致をテストで固定）。SAR 層＝最新パスの `sar/det/v1/` をブラウザが直接読む |
+| 地図 | GitHub Pages（master の `/docs`）。サーバーなし。背景は同梱の Natural Earth 陸地（`docs/land_mask.geojson`・`data/` とバイト一致をテストで固定）。SAR 層＝`sar/det/v2/` をブラウザが直接読む |
 | 見張り | `schedule-watch.yml`（15 分ごと・`actions: read`/`issues: write`/`contents: read`・secrets なし）＝`src/watch_schedules.py`。定時 workflow の連続失敗を Issue でメールする（下の「見張りの判定規則」） |
 | SAR 差分 | `scripts/sar_diff.py`（手動）＝同じ実シーンで検出器 2 設定（または HF 保存分と今のコード）を突き合わせ、差を指紋（kind・stage〔water/threshold/blob〕・距離帯・SNR・スロット）で束ねる。`sar_detect.detect`＝`measure(stages(...))` に分けて段階を読む |
 | SAR 評価 | `src/sar_survey.py`（手動）＝距離帯の率・パス間の再出現（対照つき）・`--vh` で VH 交差偏波の下限。結果 `docs/sar_survey.json` |
@@ -115,8 +115,9 @@ HF dataset `yasumorishima/hormuz-ais` に積んで、GitHub Pages の地図（`d
    大きさ＝3–10km で中央値 209m（99% 点 383m）・10km+ で 79m。直すと他スロットでの再出現 1.4% → 6.3%（偶然 1.0 → 0.7%・逆符号は 1.3%）。14:2x だけは変わらない。
    **直した＝検出器 v2**（12-26・計画を先に commit・`docs/sar_v2.md`・`scripts/sar_v2_eval.py`）：`sar_scene.read_scene` が基準点を海面（EGM96・`data/geoid_egm96.tif`）へ動かし、薄板スプラインで全点を通す（既定の多項式は最大 238m 外す）。
    しきい値・陸マスクは同じ。上りと下りの食い違い 510m → 13m・他スロットの再出現 1.4% → 8.8%・1km 以内の検出 −27%・held-out 21/35。
-   **切り替えは自動**：v2 の表が HF に無い間、sar-collect は 09-09 から 1 回 90 枚まで処理し（2 回ほど・1 回 70 分前後）、全部試し終えたら places と passes を書く。地図は `sar/passes/v2/passes.parquet` があれば v2・無ければ v1（`common.js` `useVersion`・`for-v1`/`for-v2` の文も切り替わる）。その間 v1 に新しい通過は足されない。
-   この文書の評価値（距離帯・VH・再出現）と `docs/sar_survey.json` は **v1 の値**。`sar_diff.py --stored` は v2 が HF に入ってから使える。
+   **切り替わった**（12-27 12:07Z・2 回の定時 run〔90 枚 30 分・70 枚 42 分〕・失敗 0・160 枚が STAC と完全一致・`--stored` の差 0 件・画面の検査 29/29）。
+   次に版を上げるときも同じ仕組み：新しい版の表が HF に無い間、sar-collect は 09-09 から 1 回 90 枚まで処理し、全部試し終えたら places と passes を書く。地図は `sar/passes/v2/passes.parquet` があれば v2・無ければ v1（`common.js` `useVersion`・`for-v1`/`for-v2` の文も切り替わる）。その間 v1 に新しい通過は足されない。
+   この文書の評価値（距離帯・VH・再出現）と `docs/sar_survey.json` は **v1 の値**（スロット別の件数の表だけは 12-27 に v2 で数え直した＝PIPELINE.md）。
    **残り**：①14:2x の 3–10km だけ他スロットで再出現しない（0.7%） ②v2 の印のうちバンダルアッバス沖の分は、光学画像では未確認。
    **「recurring」の規則も直した**（12-26・`docs/sar_recur_flag.md` の second rule・`scripts/sar_flag_eval.py`）：10 パス固定は、パスが増えるほど偶然が増えた（11 月 1/36 → 12 月 17/150）。今は「地点の中心 100m 以内で 10 パス以上・見られたパスの 2 割以上・2 スロット以上」＝60 か所・偶然 0.25。固定した回数をしきい値にすると、データが増えたとき意味が変わる。
    注釈 XML は `schema-product-vv` の href が RFI の報告を指すシーンがある → `/rfi/` と `rfi-` を外した所が本体。
@@ -125,11 +126,11 @@ HF dataset `yasumorishima/hormuz-ais` に積んで、GitHub Pages の地図（`d
    固定物 11 はすべて 55.70–56.06E 26.17–26.41N の沖合油田 1 か所（スロット横断で再出現）。残り：同スロットだけの 3–10km の正体は未解決。
 3. 弱い検出（SNR≤20・外洋）の正体：再出現しない一過性。Sentinel-2 照合は移動船だと時刻差で無理。
 4. 地図の SAR 層：再出現フラグ（**11-23 実装**・`docs/sar_recur_flag.md`）。`src/sar_places.py` が全検出から地点表
-   `sar/places/v1/places.parquet` を作り（sar-collect が 1 シーン以上書いた run の後に作り直す・失敗は run を赤に）、
+   `sar/places/v2/places.parquet` を作り（sar-collect が 1 シーン以上書いた run の後に作り直す・失敗は run を赤に）、
    10 パス以上かつ 2 スロット以上（v2 からは見られたパスの 2 割以上も）を「recurring」。地図は最新パスの強い検出のうち地点から 100m 以内をオレンジで別層に、
    文言は「structure or an anchorage」「may still be a ship」（`test_site` で固定）。偶然（500m ずらし）では 1 地点・実データ 36 地点。
    places.parquet は 11-28 に HF で確認済み。地図のオレンジ層は 12-02 に目視確認（13 件）。
-   （12-22 追加）**過去のパスを見る**：`sar/passes/v1/passes.parquet`（`sar_places.build_passes`・地点表と同じコミット・表が HF に無ければ新シーンが無くても作る）。
+   （12-22 追加）**過去のパスを見る**：`sar/passes/v2/passes.parquet`（`sar_places.build_passes`・地点表と同じコミット・表が HF に無ければ新シーンが無くても作る）。
    地図は日付で切り替え、取得スロット別に 4 枚の推移グラフ。**数を比べてよいのは同じスロットの中だけ**（スロット内の採点水面は 1% 以内・スロット間は箱の 30–96%）。
    （12-22 追加）**スライダー**：地図の上に 2 つの表示。「Radar, by date」＝**時計**（1 時間刻み・期間は 7 日/30 日/全部）で、その時刻より前の最後の通過を出し、古いほど薄くする（通過の番号で動かす版は「時間のスライダーではない」と言われて 12-22 に作り直した）、
    「Ship movements, by hour」＝2026-03-14〜04-11 の AIS 保存分を 1 本の時間スライダーで再生（`docs/replay.js`・`docs/replay.json`＝`scripts/build_replay.py` を手で実行・
@@ -143,7 +144,7 @@ HF dataset `yasumorishima/hormuz-ais` に積んで、GitHub Pages の地図（`d
    **2D を作り直した**（12-27）：日本語と英語を画面ごと切り替える（`docs/lang.js`・初めはブラウザの言語・`#ja` のリンクは日本語で開く）。同じ文が `lang="ja"` と `lang="en"` で並んでいるので、**直すときは必ず両方**。スクリプトが書く文は `tr(英語, 日本語)`。日本語の画面の日時は日本時間、英語は UTC。印の説明と数は地図の下（広い画面は左）の 1 か所だけ、上の「凡例・英語・日本語の 3 か所」は無くなった。弱い物・岸に近い物の切り替えは Leaflet の一覧をやめて `#layers` の中のチェック。地図は選んだ時刻・通過・強い印の数を `#map` の `data-clock`・`data-pass`・`data-strong` に書き、`check.js` はそれを読む。スマホは最初にレーダーの枠だけを映し、船が画面の外にいる時は地図の上に一言出す。
    `vendor` の three.js は**使う部品だけ**を束ねたもの（例：`BufferAttribute` は無い）。出典の文言は利用条件の指定どおり（テストで固定）。
    **ライト／ダーク**（12-23）：`docs/theme.js`（head で先に読む・選択は localStorage・未選択なら端末の設定）。JS の色はダークの値で書き、`common.js` の `tone()` がライトの色に変える＝新しい色は `ON_LIGHT` にも足す（テストで固定）。
-   **荒れた海で数が減る**（sea_median_dn との順位相関 −0.28〜−0.72・4 スロット全部負・67 パス）＝減少を「船が減った」と言わない。
+   **荒れた海で数が減る**（sea_median_dn との順位相関 −0.28〜−0.71・4 スロット全部負・71 パス）＝減少を「船が減った」と言わない。
    **14:1x の減少は調べた**（12-22・計画を先に commit・`docs/sar_trend.md`・`scripts/sar_trend.py`／`sar_trend_year.py`）：
    −11%/30 日（95% −15〜−7）。海の荒れでは説明できず、6 つの 0.3° セルに集中（他は −4%・区間は 0 を含む）、選定に使っていない他 3 スロットでも同じセルが減る。
    **季節でもない**：2025 年の同じ軌道・同じ時期は +3%/30 日（6 セルは +6%・区間 +2〜+11）。12 月の水準は 239 対 前年 347。
