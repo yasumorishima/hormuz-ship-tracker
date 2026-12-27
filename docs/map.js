@@ -1,7 +1,7 @@
 import {
   REPO, TREE, TYPES, typeOf, esc, listAll, SAR_MIN_SHORE_KM, SAR_MIN_SNR, sarPath, useVersion,
   recurColour, tone, PLAY_HOURS, SAR_BOX, SAR_SCENE_COLUMNS, readRows, nearestPlace,
-  readPlaces, readPasses, rowsFor, day, slotOf, label,
+  readPlaces, readPasses, rowsFor, slotOf, label, tr, typeName, moment, utc,
 } from './common.js';
 import { HOUR, dateMarks, player, setupReplay } from './replay.js';
 
@@ -15,12 +15,37 @@ const isAnomalous = v => v.speed === null || v.speed === undefined || v.speed >=
 const status = document.getElementById('status');
 const say = html => { status.innerHTML = html; };
 
+const narrow = document.getElementById('map').clientWidth < 640;
 const map = L.map('map', { preferCanvas: true, zoomSnap: 0.25, attributionControl: false })
   // The whole Gulf turns the strait into one blot, so the map opens on the
-  // strait and the waters off Dubai, where most of the vessels heard are.
-  .fitBounds([[24.95, 54.9], SAR_BOX[1]], { padding: [0, 0] });
+  // strait and the waters off Dubai, where most of the vessels heard are. On a
+  // phone that is too small to tell circles apart: the radar box only, and a
+  // line on the map says where the vessels are.
+  .fitBounds(narrow ? SAR_BOX : [[24.95, 54.9], SAR_BOX[1]], { padding: [0, 0] });
 map.createPane('land');
 map.getPane('land').style.zIndex = 250;
+map.createPane('names');
+map.getPane('names').style.zIndex = 390;               // under the marks
+map.getPane('names').style.pointerEvents = 'none';
+
+// Where things are, for a reader who has never seen this coast.
+const PLACES = [
+  [27.18, 56.85, 'Iran', 'イラン'], [26.45, 56.1, 'Strait of Hormuz', 'ホルムズ海峡', 'big'],
+  [26.8, 55.9, 'Qeshm', 'ケシム島'], [26.1, 56.25, 'Oman', 'オマーン'],
+  [25.5, 55.98, 'U.A.E.', 'アラブ首長国連邦'], [25.12, 55.3, 'Dubai', 'ドバイ'],
+  [25.95, 54.95, 'Persian Gulf', 'ペルシャ湾', 'big'], [25.25, 57.1, 'Gulf of Oman', 'オマーン湾', 'big'],
+];
+const names = L.layerGroup().addTo(map);
+function drawNames() {
+  names.clearLayers();
+  if (map.getZoom() < map.getBoundsZoom([[24.95, 54.9], SAR_BOX[1]]) - 1) return;   // they would overlap
+  for (const [lat, lon, en, ja, size] of PLACES) {
+    L.marker([lat, lon], { pane: 'names', interactive: false, keyboard: false,
+      icon: L.divIcon({ className: `place ${size || ''}`, iconSize: [0, 0], html: `<span>${tr(en, ja)}</span>` }) })
+      .addTo(names);
+  }
+}
+map.on('zoomend', drawNames);
 
 // No tile provider. CARTO's keyless dark tiles now stamp "API KEY REQUIRED"
 // across the map, every alternative worth using wants a key too, and a key is
@@ -38,10 +63,10 @@ fetch('land_mask.geojson')
   .catch(e => console.error('land mask did not load', e));
 
 const area = L.rectangle(BBOX, { color: tone('#4aa8ff'), weight: 1, dashArray: '5 5', fill: false })
-  .addTo(map).bindTooltip('Where ships are listened for');
+  .addTo(map).bindTooltip(() => tr('Where ships are listened for', '船の電波を聞いている範囲'));
 // What radar searches; not on the map beside the archive.
 const radarFrame = L.rectangle(SAR_BOX, { color: tone('#4aa8ff'), weight: 1.5, opacity: 0.8, fill: false })
-  .addTo(map).bindTooltip('Searched by radar');
+  .addTo(map).bindTooltip(() => tr('Searched by radar', 'レーダーで調べている範囲'));
 
 /** Newest file worth drawing, and an honest label for it. */
 function chooseSource(entries) {
@@ -76,20 +101,19 @@ const COLUMNS = ['mmsi', 'timestamp', 'latitude', 'longitude', 'speed',
                  'course', 'ship_name', 'ship_type', 'destination', 'flag'];
 
 function ago(iso) {
-  // `timestamp` is naive UTC; `Z` makes that explicit to Date.
-  const t = Date.parse(String(iso).endsWith('Z') ? iso : iso + 'Z');
+  const t = utc(iso);
   if (Number.isNaN(t)) return null;
-  const mins = Math.round((Date.now() - t) / 60000);
-  if (mins < 90) return `${mins} min ago`;
+  const mins = Math.max(0, Math.round((Date.now() - t) / 60000));
+  if (mins < 90) return tr(`${mins} min ago`, `${mins}分前`);
   const hours = Math.round(mins / 60);
-  if (hours < 48) return `${hours} h ago`;
-  return `${Math.round(hours / 24)} days ago`;
+  if (hours < 48) return tr(`${hours} h ago`, `${hours}時間前`);
+  return tr(`${Math.round(hours / 24)} days ago`, `${Math.round(hours / 24)}日前`);
 }
 
 const KIND = {
-  window: 'the most recent collection window',
-  day: 'the most recent compacted day',
-  archive: 'the 2026-03 to 2026-04 archive, collected continuously on a Raspberry Pi',
+  window: ['the most recent collection window', '最後に電波を聞いた時'],
+  day: ['the most recent compacted day', '最後の1日分'],
+  archive: ['the 2026-03 to 2026-04 archive, collected continuously on a Raspberry Pi', '2026年3〜4月'],
 };
 
 // 'radar' (today's positions and one radar pass) or 'replay' (the archive).
@@ -105,69 +129,76 @@ function draw(vessels) {
   if (mode === 'radar') layer.addTo(map);
   for (const v of vessels) {
     const t = typeOf(v.ship_type);
+    const unknown = tr('unknown', '不明');
     const speed = v.speed === null || v.speed === undefined
-      ? 'unknown' : `${Number(v.speed).toFixed(1)} kn`;
+      ? unknown : tr(`${Number(v.speed).toFixed(1)} kn`, `${Number(v.speed).toFixed(1)}ノット`);
     const dl = [
-      ['Type', t.name], ['Speed', speed],
-      ['Course', v.course === null || v.course === undefined
-        ? 'unknown' : `${Math.round(Number(v.course))}°`],
-      ['Destination', v.destination || '—'],
-      ['Flag', v.flag || 'unrecognised prefix'],
-      ['MMSI', v.mmsi], ['Reported', `${v.timestamp} UTC`],
+      [tr('Type', '種類'), typeName(t)], [tr('Speed', '速さ'), speed],
+      [tr('Course', '進む向き'), v.course === null || v.course === undefined
+        ? unknown : tr(`${Math.round(Number(v.course))}°`, `北から右回りに${Math.round(Number(v.course))}度`)],
+      [tr('Destination', '行き先'), v.destination || '—'],
+      [tr('Flag', '船籍'), v.flag || tr('unrecognised prefix', '不明')],
+      ['MMSI', v.mmsi], [tr('Reported', '届いた時'), moment(utc(v.timestamp))],
     ].map(([k, val]) => `<dt>${k}</dt><dd>${esc(val)}</dd>`).join('');
     L.circleMarker([v.latitude, v.longitude], {
       radius: 4, color: t.colour, weight: 1, fillColor: t.colour, fillOpacity: 0.75,
-    }).bindPopup(`<strong>${esc(v.ship_name || 'Unnamed')}</strong><dl>${dl}</dl>`)
+    }).bindPopup(`<strong>${esc(v.ship_name || tr('Unnamed', '名前なし'))}</strong><dl>${dl}</dl>`)
       .addTo(layer);
   }
   return layer;
 }
 
-const legend = L.control({ position: 'bottomright' });
-legend.onAdd = () => {
-  const div = L.DomUtil.create('div', 'legend');
-  div.innerHTML = TYPES.map(t =>
-    `<i style="background:${t.colour}"></i>${t.name}`).join('<br>')
-    + (mode === 'radar' ? `<hr><i style="border:2px solid ${tone('#f2f5f8')}"></i>Seen by radar`
-      + `<br><i style="border:2px solid ${recurColour()}"></i>Same place again` : '');
-  return div;
-};
+/** The colours of the ship types, beside the mark they belong to. */
+function drawTypes() {
+  for (const host of document.querySelectorAll('.types')) {
+    host.innerHTML = TYPES.map(t => `<span><i style="background:${t.colour}"></i>${typeName(t)}</span>`).join('');
+  }
+}
 
 /** Vessels the reader cannot see from here should not read as missing. */
 function countInView() {
   const el = document.getElementById('in-view');
-  if (!el || mode !== 'radar') return;
-  const out = liveVessels.filter(v => !map.getBounds().contains([v.latitude, v.longitude])).length;
-  el.textContent = out ? ` (${out === liveVessels.length ? 'all' : out} outside this view: zoom out)` : '';
+  const away = liveVessels.filter(v => !map.getBounds().contains([v.latitude, v.longitude]));
+  el.hidden = !away.length;
+  const all = away.length === liveVessels.length;
+  const dubai = away.filter(v => v.latitude < 25.9 && v.longitude < 55.9).length > away.length / 2;
+  el.textContent = tr(`${all ? `All ${away.length}` : `${away.length} of the ${liveVessels.length}`} filled dots are outside this view`
+      + `${dubai ? ', mostly off Dubai to the south-west' : ''}: zoom out`,
+    `塗った丸は、${liveVessels.length}つ${all ? 'とも' : `のうち${away.length}つが`}画面の外です${dubai ? '（多くは左下のドバイの沖）' : ''}。縮小すると見えます`);
 }
 map.on('moveend', countInView);
+
+/** What the page says about the vessels; said again when the language changes. */
+let sayVessels = () => {};
 
 async function load(listing) {
   const source = chooseSource(listing);
   if (!source) throw new Error('the dataset holds no parquet files yet');
 
-  say(`Reading <b>${esc(source.path)}</b>…`);
   const rows = await readRows(source.path, COLUMNS);
   const vessels = latestPerVessel(rows);
 
   draw(vessels);
-  legend.addTo(map);
+  document.getElementById('n-ship').textContent = vessels.length;
 
   const newest = vessels.reduce(
     (a, v) => (a === null || String(v.timestamp) > a ? String(v.timestamp) : a), null);
-  const age = newest ? ago(newest) : null;
-  say(`<b>${vessels.length}</b> vessels<span id="in-view"></span> from ${KIND[source.kind]}`
-    + (age ? `, reported <b>${age}</b>` : '')
-    + ` — <code>${esc(source.path)}</code>, read from the dataset in your browser.`
-    + (source.kind === 'archive'
-      ? ' <b>Collection has not started yet</b>, so this is history, not now.' : ''));
-  countInView();
+  sayVessels = () => {
+    const age = newest ? ago(newest) : null;
+    say(tr(`These are from ${KIND[source.kind][0]}${age ? `, reported <b>${age}</b>` : ''}.`
+        + (source.kind === 'archive' ? ' <b>Collection has not started yet</b>, so this is history, not now.' : ''),
+      `${KIND[source.kind][1]}の記録で、${age ? `いちばん新しいもので<b>${age}</b>` : 'いつのものかは分かりません'}です。`));
+    document.getElementById('source').innerHTML = tr(`The vessels on the map were read from <code>${esc(source.path)}</code>.`,
+      `いま地図に出している船は <code>${esc(source.path)}</code> から読みました。`);
+    countInView();
+  };
+  sayVessels();
 }
 
 // ------------------------------------------------------------------ radar --
 
 // Sentinel-1 detections, drawn from the newest pass on the Hub. Kept apart
-// from the AIS layer in every way: its own status line, its own legend entry,
+// from the AIS layer in every way: its own status line, its own marks,
 // its own failure. A radar detection is a bright object of the right size,
 // not a ship, and nothing here joins it to an AIS identity.
 //
@@ -225,27 +256,55 @@ async function newestSeenPass(entries, tries = 6) {
 }
 
 const SAR_BANDS = [
-  { name: `Radar, ${SAR_MIN_SHORE_KM} km or more from shore, strong (SNR over ${SAR_MIN_SNR})`, on: true,
-    test: (d, snr) => d >= SAR_MIN_SHORE_KM && snr > SAR_MIN_SNR, get colour() { return tone('#f2f5f8'); } },
-  { name: `Radar, ${SAR_MIN_SHORE_KM} km or more from shore, weak (mostly unconfirmed)`, on: false,
-    test: (d, snr) => d >= SAR_MIN_SHORE_KM && !(snr > SAR_MIN_SNR), get colour() { return tone('#7f93a8'); } },
-  { name: `Radar, 1–${SAR_MIN_SHORE_KM} km from shore`, on: false,
-    test: d => d >= 1 && d < SAR_MIN_SHORE_KM, get colour() { return tone('#c9b27c'); } },
-  { name: 'Radar, within 1 km of shore (mixed with terrain)', on: false,
-    test: d => d < 1, get colour() { return tone('#9a7b52'); } },
+  { get name() { return tr(`Strong, ${SAR_MIN_SHORE_KM} km or more from shore (SNR over ${SAR_MIN_SNR})`, `強く写った物（岸から${SAR_MIN_SHORE_KM}km以上）`); },
+    on: true, test: (d, snr) => d >= SAR_MIN_SHORE_KM && snr > SAR_MIN_SNR, get colour() { return tone('#f2f5f8'); } },
+  { get name() { return tr(`Weak, ${SAR_MIN_SHORE_KM} km or more from shore (mostly unconfirmed)`, `弱く写った物（岸から${SAR_MIN_SHORE_KM}km以上）。ほとんどは確かめられていません`); },
+    on: false, test: (d, snr) => d >= SAR_MIN_SHORE_KM && !(snr > SAR_MIN_SNR), get colour() { return tone('#7f93a8'); } },
+  { get name() { return tr(`1–${SAR_MIN_SHORE_KM} km from shore`, `岸から1〜${SAR_MIN_SHORE_KM}kmの物`); },
+    on: false, test: d => d >= 1 && d < SAR_MIN_SHORE_KM, get colour() { return tone('#c9b27c'); } },
+  { get name() { return tr('Within 1 km of shore (mixed with terrain)', '岸から1km以内の物。山の写り込みが混ざります'); },
+    on: false, test: d => d < 1, get colour() { return tone('#9a7b52'); } },
 ];
 
 // What is on the map now, and which layers the reader has switched on; both
 // outlive a change of pass.
-const sarShown = { control: null, layers: [], on: SAR_BANDS.map(b => b.on), recurOn: true };
+const sarShown = { drawn: false, layers: [], recur: null, on: SAR_BANDS.map(b => b.on), recurOn: true };
+const mapBox = document.getElementById('map');
 
 function clearSar() {
-  if (!sarShown.control) return;
-  sarShown.on = sarShown.layers.map(l => map.hasLayer(l));
-  if (sarShown.recur) sarShown.recurOn = map.hasLayer(sarShown.recur);
-  for (const l of [...sarShown.layers, sarShown.recur]) if (l) l.remove();
-  sarShown.control.remove();
-  sarShown.control = null;
+  if (!sarShown.drawn) return;
+  for (const l of [...sarShown.layers, sarShown.recur]) l?.remove();
+  sarShown.drawn = false;
+  for (const id of ['n-ring', 'n-again']) document.getElementById(id).textContent = '–';
+  delete mapBox.dataset.strong;
+}
+
+/** The switches for what is drawn, with how many of each this pass has. */
+function drawSwitches(counts, recur) {
+  const host = document.getElementById('layer-list');
+  const focused = [...host.querySelectorAll('input')].indexOf(document.activeElement);
+  host.replaceChildren();
+  const add = (name, colour, n, layer, on, keep) => {
+    const row = document.createElement('label');
+    row.className = 'check';
+    row.innerHTML = `<input type="checkbox"><i class="mark" style="border-color:${colour}"></i><span>${name}</span><b>${n}</b>`;
+    const box = row.querySelector('input');
+    box.checked = on;
+    box.addEventListener('change', () => {
+      keep(box.checked);
+      if (box.checked) layer.addTo(map); else layer.remove();
+    });
+    host.append(row);
+  };
+  SAR_BANDS.forEach((b, i) => {
+    add(b.name, b.colour, counts[i], sarShown.layers[i], sarShown.on[i], v => { sarShown.on[i] = v; });
+    if (i === 0 && sarShown.recur) {
+      add(tr('Strong, recurs in the same place: structure or anchorage', '何度も同じ場所に強く写った物（海の施設か、船が泊まる場所）'),
+        recurColour(), recur, sarShown.recur, sarShown.recurOn, v => { sarShown.recurOn = v; });
+    }
+  });
+  if (focused >= 0) host.querySelectorAll('input')[focused]?.focus();
+  document.getElementById('layers').hidden = false;
 }
 
 /** A pass is one instant; the longer ago it was, the less it says. */
@@ -268,48 +327,38 @@ function drawSar(rows, places) {
     // Only the default layer is flagged: the places are built from it.
     const place = i === 0 && places ? nearestPlace(places, r.latitude, r.longitude) : null;
     const rowsDl = [
-      ['Seen', `${r.acq_time} (${r.platform}, ${r.orbit_state})`],
-      ['Length', `about ${Math.round(Number(r.length_m))} m`],
-      ['SNR', Number(r.snr).toFixed(1)],
-      ['From shore', `${d.toFixed(1)} km`],
+      [tr('Seen', '写った時'), `${moment(utc(r.acq_time))} (${r.platform}, ${orbitName(r.orbit_state)})`],
+      [tr('Length', '長さ'), tr(`about ${Math.round(Number(r.length_m))} m`, `約${Math.round(Number(r.length_m))}m`)],
+      [tr('SNR', '写りの強さ'), Number(r.snr).toFixed(1)],
+      [tr('From shore', '岸から'), `${d.toFixed(1)} km`],
     ];
     if (place) {
-      rowsDl.push(['This spot', `a strong detection in ${place.n_passes} passes, `
-        + `${place.first_seen.slice(0, 10)} to ${place.last_seen.slice(0, 10)}, `
-        + `from ${place.n_slots} viewing geometries`]);
+      const [from, to] = [place.first_seen.slice(0, 10), place.last_seen.slice(0, 10)];
+      rowsDl.push([tr('This spot', 'この場所'), tr(`a strong detection in ${place.n_passes} passes, `
+        + `${from} to ${to}, from ${place.n_slots} viewing geometries`,
+        `${from}から${to}までに${place.n_passes}回、${place.n_slots}通りの道すじから強く写っています`)]);
     }
     const dl = rowsDl.map(([k, val]) => `<dt>${k}</dt><dd>${esc(val)}</dd>`).join('');
     const head = place
-      ? '<strong>Radar detection that recurs in the same place</strong> — '
+      ? tr('<strong>Radar detection that recurs in the same place</strong> — '
         + 'most likely a structure or an anchorage; at an anchorage this one may '
-        + 'still be a ship'
-      : '<strong>Radar detection</strong> — a bright object of vessel size, '
-        + 'not an identified ship';
+        + 'still be a ship',
+        '<strong>何度も同じ場所に写った物</strong><br>海の施設か、船が泊まる場所です。船のこともあります')
+      : tr('<strong>Radar detection</strong> — a bright object of vessel size, '
+        + 'not an identified ship',
+        '<strong>レーダーに写った物</strong><br>船くらいの大きさの、明るく写った物です。船とは確かめていません');
     L.circleMarker([r.latitude, r.longitude], {
       radius: 3, color: place ? recurColour() : SAR_BANDS[i].colour, weight: 1.5, fill: false,
     }).bindPopup(`${head}<dl>${dl}</dl>`).addTo(place ? recurLayer : layers[i]);
     if (place) recur += 1; else counts[i] += 1;
   }
-  const overlays = {};
-  SAR_BANDS.forEach((b, i) => {
-    overlays[`<span style="color:${b.colour}">&#9675;</span> ${b.name} (${counts[i]})`] = layers[i];
-    if (sarShown.on[i]) layers[i].addTo(map);
-    if (i === 0 && places) {
-      overlays[`<span style="color:${recurColour()}">&#9675;</span> Radar, strong, recurs `
-        + `in the same place: structure or anchorage (${recur})`] = recurLayer;
-      if (sarShown.recurOn) recurLayer.addTo(map);
-    }
-  });
-  sarShown.layers = layers;
-  sarShown.recur = places ? recurLayer : null;
-  sarShown.control = L.control.layers(null, overlays,
-    { collapsed: false, position: 'topright' }).addTo(map);
-  // On a phone the list would cover the strait, and Leaflet's own collapsed
-  // form closes again on the tap that opens it, so it goes above the map.
-  const narrow = map.getSize().x < 640;
-  const box = document.getElementById('layers');
-  box.hidden = !narrow;
-  if (narrow) box.append(sarShown.control.getContainer());
+  SAR_BANDS.forEach((b, i) => { if (sarShown.on[i]) layers[i].addTo(map); });
+  if (places && sarShown.recurOn) recurLayer.addTo(map);
+  Object.assign(sarShown, { drawn: true, layers, recur: places ? recurLayer : null });
+  drawSwitches(counts, recur);
+  document.getElementById('n-ring').textContent = counts[0];
+  document.getElementById('n-again').textContent = places ? recur : tr('n/a', '不明');
+  mapBox.dataset.strong = counts[0] + recur;            // what check.js reads
   return { counts, recur };
 }
 
@@ -319,31 +368,23 @@ const median = xs => {
   return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
 };
 
-function describePass(p, isLatest, passes, places, counts, recur) {
-  const age = ago(p.when);
-  const seen = Math.min(100, Math.round(p.covered * 100));
-  const recurNote = places
-    ? ` Another <b>${recur}</b> strong ${recur === 1 ? 'one sits' : 'ones sit'} where strong `
-      + 'detections recur pass after pass (orange): a structure or an anchorage.'
-    : ' (The flag for spots that recur pass after pass is not available.)';
-  // Compared with its own slot only, and with the spread beside the median, so
-  // that an ordinary pass does not read as news.
-  const same = passes.filter(q => q.slot === p.slot);
+/** The count of one pass beside its own track's, and with the spread beside
+ * the median, so that an ordinary pass does not read as news. */
+function describePass(p, passes, places, counts, recur) {
+  const same = passes.filter(q => q.slot === p.slot).map(q => q.strong);
   const strong = counts[0] + recur;
-  const context = same.length >= 5
-    ? ` Together <b>${strong}</b>; the ${same.length} passes on this track had a median of `
-      + `${median(same.map(q => q.strong))} (${Math.min(...same.map(q => q.strong))}–`
-      + `${Math.max(...same.map(q => q.strong))}).`
-    : '';
-  saySar(`Radar: <b>${counts[0]}</b> strong vessel-sized detections ${SAR_MIN_SHORE_KM} km or more `
-    + `from shore in the ${isLatest ? 'latest ' : '<b>past</b> '}Sentinel-1 pass, `
-    + `<b>${esc(label(p))}</b>`
-    + (age ? ` (${esc(age)})` : '')
-    + `, which saw about <b>${esc(seen)}%</b> of the blue frame — the rest is unobserved, not empty.`
-    + recurNote + context
-    + ` One instant, not a track. ${counts[1]} weak ones and ${counts[2] + counts[3]} `
-    + 'nearer the shore are off by default.');
+  const [mid, low, high] = [median(same), Math.min(...same), Math.max(...same)];
+  saySar(tr(`<b>${strong}</b> strong vessel-sized detections in this pass`
+      + (same.length >= 5 ? `; the ${same.length} passes on the same track had a median of ${mid} (${low}–${high})` : '')
+      + '. Not a ship count.',
+    `この時に強く写った物は、合わせて<b>${strong}</b>。`
+      + (same.length >= 5 ? `同じ道すじの${same.length}回では、まんなかが${mid}（${low}〜${high}）です。` : '')
+      + '船の数ではありません。')
+    + (places ? '' : tr(' The flag for spots that recur pass after pass is not available.',
+      '何度も同じ場所に写った物の印は、いま使えません。')));
 }
+
+const orbitName = o => tr(o, { ascending: '北へ進みながら', descending: '南へ進みながら' }[o] || o);
 
 // ------------------------------------------------------------ the history --
 
@@ -379,10 +420,12 @@ function drawHistory(passes, selected, pick) {
     const fig = document.createElement('figure');
     const cap = document.createElement('figcaption');
     const seen = Math.round(100 * median(own.map(p => p.covered)));
-    cap.textContent = `About ${own[own.length - 1].when.slice(11, 16)} UTC, ${own[0].orbit}: `
-      + `sees ${seen}% of the blue frame, ${own.length} passes`;
+    const at = own[own.length - 1].when;
+    cap.textContent = tr(`About ${at.slice(11, 16)} UTC, ${own[0].orbit}: `
+      + `sees ${seen}% of the blue frame, ${own.length} passes`,
+    `日本時間の${moment(utc(at)).slice(-5)}ごろに、${orbitName(own[0].orbit)}見る道すじ：青い枠の${seen}%が見える・${own.length}回`);
     const g = svg('svg', { viewBox: `0 0 ${W} ${H}`, role: 'group',
-      'aria-label': `Strong detections per pass, ${cap.textContent}` });
+      'aria-label': tr(`Strong detections per pass, ${cap.textContent}`, `通った時ごとの、強く写った物の数。${cap.textContent}`) });
     for (const n of [0, peak]) {
       svg('line', { x1: left, x2: W - right, y1: y(n), y2: y(n), class: 'grid' }, g);
       svg('text', { x: left - 6, y: y(n) + 4, 'text-anchor': 'end' }, g).textContent = n;
@@ -398,16 +441,19 @@ function drawHistory(passes, selected, pick) {
       const px = x({ when: when.toISOString() });
       svg('line', { x1: px, x2: px, y1: top, y2: H - bottom, class: 'grid' }, g);
       svg('text', { x: px, y: H - 5, 'text-anchor': 'middle' }, g).textContent =
-        when.toLocaleString('en', { month: 'short', timeZone: 'UTC' });
+        tr(when.toLocaleString('en', { month: 'short', timeZone: 'UTC' }), `${when.getUTCMonth() + 1}月`);
       d = Date.UTC(when.getUTCFullYear(), when.getUTCMonth() + 1, 1);
     }
     svg('polyline', { points: own.map(p => `${x(p)},${y(p.strong)}`).join(' '), class: 'run' }, g);
     for (const p of own) {
       const on = p.pass === selected;
-      const text = `${label(p)}: ${p.strong} strong detections (median on this track ${mid}); `
-        + `sea brightness ${Math.round(p.sea)}, usually ${Math.round(median(own.map(q => q.sea)))}`;
+      const usual = Math.round(median(own.map(q => q.sea)));
+      const text = tr(`${label(p)}: ${p.strong} strong detections (median on this track ${mid}); `
+        + `sea brightness ${Math.round(p.sea)}, usually ${usual}`,
+      `${moment(utc(p.when))}：強く写った物 ${p.strong}（この道すじのまんなかは${mid}）。`
+        + `海の明るさ ${Math.round(p.sea)}（ふだんは${usual}。明るいほど荒れた海）`);
       const dot = svg('g', { class: on ? 'dot on' : 'dot', tabindex: 0, role: 'button',
-        'aria-label': `${text}. Show on the map`, 'aria-pressed': on }, g);
+        'aria-label': tr(`${text}. Show on the map`, `${text}。押すと地図に出します`), 'aria-pressed': on }, g);
       svg('circle', { cx: x(p), cy: y(p.strong), r: 9, class: 'hit' }, dot);
       svg('circle', { cx: x(p), cy: y(p.strong), r: on ? 5.5 : 4 }, dot);
       const show = () => { tip.textContent = text; };
@@ -427,7 +473,7 @@ function drawHistory(passes, selected, pick) {
 
 async function loadSar(listing) {
   const newest = await newestSeenPass(listing);
-  if (!newest) { saySar('Radar: no processed Sentinel-1 pass over the strait on the Hub yet.'); return null; }
+  if (!newest) { saySar(tr('Radar: no processed Sentinel-1 pass over the strait on the Hub yet.', 'レーダーの記録がまだありません。')); return null; }
   newest.slot = slotOf(newest.when);
   const [places, passes] = await Promise.all([readPlaces(listing), readPasses(listing)]);
   // The scene files are the ledger; the table is built after them, so the
@@ -444,7 +490,7 @@ async function loadSar(listing) {
   const sameTrack = document.getElementById('same-track');
   // The slider is a clock, one step an hour, not a list of passes: the map
   // shows the last pass before that hour, fading as it gets older.
-  const at = p => Date.parse(p.when);
+  const at = p => utc(p.when);
   const end = Math.max(Date.now(), at(newest) + HOUR);
   let current = newest.pass;            // the pass on the map
   let start = at(choices[0]);
@@ -482,11 +528,18 @@ async function loadSar(listing) {
     bar.value = Math.round((clock - start) / HOUR);
     older.disabled = i <= 0;
     newer.disabled = i >= own.length - 1;
-    const now = new Date(clock).toISOString();
-    barNow.innerHTML = `<b class="clock">${esc(now.slice(0, 10))} ${esc(now.slice(11, 13))}:00 UTC</b> `
-      + `<span>last radar pass ${esc(h < 1 ? 'just now' : h < 48 ? `${h} h earlier` : `${Math.round(h / 24)} days earlier`)}`
-      + ` (${esc(label(p))}), saw ${esc(seen)}% of the blue frame</span>`;
+    // Now, or the hour under the thumb: how old the picture is at that moment.
+    const old = tr(h < 1 ? 'just before' : h < 48 ? `${h} h before` : `${Math.round(h / 24)} days before`,
+      h < 1 ? 'すぐあと' : h < 48 ? `${h}時間あと` : `${Math.round(h / 24)}日あと`);
+    const age = ago(p.when);
+    const where = clock >= end - HOUR
+      ? tr(`${esc(age)}.`, `いまから${esc(age)}です。`)
+      : tr(`That is ${old} the time on the slider, ${moment(clock)}.`, `時間の棒で選んでいる${moment(clock)}は、その${old}です。`);
+    barNow.innerHTML = `<b class="clock">${tr(`Radar pass of ${esc(moment(at(p)))}`, `${esc(moment(at(p)))}に衛星が通った時`)}</b>`
+      + `<span>${tr('', '日本時間。')}${esc(where)}${tr(` It saw ${esc(seen)}% of the blue frame; the rest is unobserved, not empty.`,
+        `青い枠の中の${esc(seen)}%が見えました。残りは「何もない」のではなく「見ていない」所です。`)}</span>`;
     bar.setAttribute('aria-valuetext', barNow.textContent);
+    Object.assign(mapBox.dataset, { clock: new Date(clock).toISOString(), pass: new Date(at(p)).toISOString() });
     fadeSar(h);
   };
   let asked = 0;
@@ -519,36 +572,42 @@ async function loadSar(listing) {
     // A read that fails must not leave another pass's circles under this
     // date, so the old ones go before the new ones are fetched.
     clearSar();
-    saySar(`Radar: reading the pass of <b>${esc(label(p))}</b>…`);
+    saySar(tr(`Radar: reading the pass of <b>${esc(label(p))}</b>…`, `${esc(moment(at(p)))}の記録を読み込んでいます`));
     if (passes.length > 1) drawHistory(passes, id, q => {
       play?.stop();
       jump(q);
-      document.getElementById('map').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      mapBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
     try {
       const rows = await rowsFor(p);
       if (turn !== asked) return false;       // another pass was picked meanwhile
       const { counts, recur } = drawSar(rows, places);
       fadeSar(hoursOld());
-      describePass(p, p.pass === newest.pass, passes, places, counts, recur);
+      describePass(p, passes, places, counts, recur);
       return true;
     } catch (e) {
       if (turn !== asked) return false;
-      saySar(`Radar: the pass of ${esc(label(p))} did not load: ${esc(e.message)}.`);
+      saySar(tr(`Radar: the pass of ${esc(label(p))} did not load: ${esc(e.message)}.`,
+        `${esc(moment(at(p)))}の記録を読み込めませんでした（${esc(e.message)}）。`));
       console.error(e);
       return false;
     }
   }
 
   let play = null;
-  if (choices.length > 1) {
-    for (const p of [...choices].reverse()) {
+  function fillPicker() {
+    picker.replaceChildren(...[...choices].reverse().map(p => {
       const o = document.createElement('option');
+      const seen = Math.min(100, Math.round(p.covered * 100));
       o.value = p.pass;
-      o.textContent = label(p) + (p.strong === undefined ? '' : ` — ${p.strong} strong`)
-        + `, saw ${Math.min(100, Math.round(p.covered * 100))}%`;
-      picker.appendChild(o);
-    }
+      o.textContent = tr(label(p) + (p.strong === undefined ? '' : ` — ${p.strong} strong`) + `, saw ${seen}%`,
+        `${moment(at(p))}（${p.strong === undefined ? '' : `強く写った物 ${p.strong}・`}${seen}%が見えた）`);
+      return o;
+    }));
+    picker.value = current;
+  }
+  if (choices.length > 1) {
+    fillPicker();
     const beside = k => line()[line().findIndex(p => p.pass === current) + k];
     const step = k => () => { play.stop(); if (beside(k)) jump(beside(k).pass); };
     /** Move the clock; read a pass only when the hour belongs to another one. */
@@ -576,7 +635,7 @@ async function loadSar(listing) {
       asked += 1;                     // a read still under way is out of date
       clock = Math.min(end, start + Number(bar.value) * HOUR);
       const p = passAt(clock);
-      const other = p.pass !== current || !sarShown.control;
+      const other = p.pass !== current || !sarShown.drawn;
       current = p.pass;
       place();                        // the date follows the thumb at once
       clearTimeout(settle);
@@ -597,14 +656,13 @@ async function loadSar(listing) {
     newer.addEventListener('click', step(1));
     document.getElementById('history').hidden = false;
     document.getElementById('history-more').hidden = passes.length < 2;
-    document.getElementById('history-more').addEventListener('toggle', () => map.invalidateSize());
   }
-  document.getElementById('layers').addEventListener('toggle', () => map.invalidateSize());
   await show(newest.pass);
   return {
     hide() { play?.stop(); asked += 1; clearSar(); },
     show() { return show(current); },
-    repaint() { if (sarShown.control) return show(current); },  // else one is on its way
+    repaint() { if (sarShown.drawn) return show(current); },  // else one is on its way
+    reword() { if (choices.length > 1) { fillPicker(); layBar(); } place(); if (sarShown.drawn) return show(current); },
   };
 }
 
@@ -625,15 +683,13 @@ function setMode(next) {
     radar?.hide();
     liveLayer?.remove();
     radarFrame.remove();
-    legend.remove();
-    legend.addTo(map);
     replay.open().then(() => map.invalidateSize());
   } else {
     replay.close();
     liveLayer?.addTo(map);
     radarFrame.addTo(map);
-    legend.remove();
-    legend.addTo(map);
+    if (stale) radar?.reword();
+    stale = false;
     radar?.show();
   }
   map.invalidateSize();
@@ -642,14 +698,29 @@ document.addEventListener('themechange', () => {
   area.setStyle({ color: tone('#4aa8ff') });
   radarFrame.setStyle({ color: tone('#4aa8ff') });
   if (liveLayer) { liveLayer.remove(); draw(liveVessels); }
-  if (legend.getContainer?.()) { legend.remove(); legend.addTo(map); }
+  drawTypes();
   if (mode === 'replay') replay.redraw(); else radar?.repaint();
 });
-// A link to the Japanese text opens it.
-const openJa = () => { if (location.hash === '#ja') document.getElementById('ja').open = true; };
-window.addEventListener('hashchange', openJa);
-document.querySelector('#lead a[href="#ja"]').addEventListener('click', () => { document.getElementById('ja').open = true; });
-openJa();
+/** Everything the scripts wrote, in the language chosen now (lang.js does the page's own words). */
+function reword() {
+  map.closePopup();
+  drawTypes();
+  drawNames();
+  const zoom = map.zoomControl;
+  for (const [button, en, ja] of [[zoom._zoomInButton, 'Zoom in', '近づく'], [zoom._zoomOutButton, 'Zoom out', '引く']]) {
+    button.title = tr(en, ja);
+    button.setAttribute('aria-label', button.title);
+  }
+}
+document.addEventListener('langchange', () => {
+  reword();
+  if (liveLayer) { liveLayer.remove(); draw(liveVessels); }
+  sayVessels();
+  replay.redraw();
+  if (mode === 'radar') radar?.reword(); else stale = true;
+});
+let stale = false;                      // the radar's words are of the other language
+reword();
 document.getElementById('tab-radar').addEventListener('click', () => setMode('radar'));
 document.getElementById('tab-replay').addEventListener('click', () => setMode('replay'));
 
@@ -659,20 +730,23 @@ async function main() {
   // Neither layer waits for, or fails with, the other.
   await Promise.all([
     load(listing).catch(e => {
-      say(`Could not draw the map: ${esc(e.message)}. The data is still there — `
-        + `<a href="https://huggingface.co/datasets/${REPO}">browse the dataset</a>.`);
+      sayVessels = () => say(tr(`Could not draw the vessels: ${esc(e.message)}. The data is still there: `
+        + `<a href="https://huggingface.co/datasets/${REPO}">browse the dataset</a>.`,
+      `船の記録を読み込めませんでした（${esc(e.message)}）。<a href="https://huggingface.co/datasets/${REPO}">元のデータ</a>は見られます。`));
+      sayVessels();
       console.error(e);
     }),
     loadSar(listing).then(r => { radar = r; if (mode === 'replay') r?.hide(); }).catch(e => {
-      saySar(`Radar layer did not load: ${esc(e.message)}.`);
+      saySar(tr(`Radar layer did not load: ${esc(e.message)}.`, `レーダーの記録を読み込めませんでした（${esc(e.message)}）。`));
       console.error(e);
     }),
   ]);
 }
 
 main().catch(e => {
-  say(`Could not list the dataset: ${esc(e.message)}. `
-    + `<a href="https://huggingface.co/datasets/${REPO}">Browse it directly</a>.`);
-  saySar('Radar layer did not load: the dataset could not be listed.');
+  say(tr(`Could not list the dataset: ${esc(e.message)}. `
+    + `<a href="https://huggingface.co/datasets/${REPO}">Browse it directly</a>.`,
+  `データの一覧を読み込めませんでした（${esc(e.message)}）。<a href="https://huggingface.co/datasets/${REPO}">元のデータを直接見る</a>`));
+  saySar(tr('Radar layer did not load: the dataset could not be listed.', 'データの一覧を読めないため、レーダーの記録も出せません。'));
   console.error(e);
 });

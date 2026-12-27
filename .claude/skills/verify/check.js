@@ -60,8 +60,8 @@ async function view(name, viewport, colorScheme, page, drive) {
   const open = async page => {
     const p = await context.newPage(); await p.goto(base + page);
     await p.waitForFunction(() => {
-      const a = document.getElementById('now'), b = document.getElementById('sar-status');
-      return a ? /heard|nothing/.test(a.textContent) : /Radar:.*pass,/.test(b.textContent);
+      const a = document.getElementById('now');
+      return a ? /heard|nothing/.test(a.textContent) : 'strong' in document.getElementById('map').dataset;
     }, null, { timeout: 40000 });
     return p;
   };
@@ -74,6 +74,9 @@ async function view(name, viewport, colorScheme, page, drive) {
   await context.close();
 }
 
+// The map writes the hour of its clock, the pass and the strong marks it drew on #map.
+const drawn = p => p.evaluate(() => ({ ...document.getElementById('map').dataset }));
+const minute = iso => iso.slice(0, 16).replace('T', ' ');
 const passAt = t => truth.filter(x => x.at <= t).pop();
 
 async function mapRadar(p, check) {
@@ -82,24 +85,23 @@ async function mapRadar(p, check) {
   const max = +await p.getAttribute('#clock', 'max'), bad = []; let n = 0;
   for (let h = 0; h <= max && bad.length < 3; h += 31, n++) {
     await slide(p, 'clock', h);
-    const now = await text(p, '#pass-now'), want = passAt(now.slice(0, 16));
+    const now = minute((await drawn(p)).clock), want = passAt(now);
     try {
-      await p.waitForFunction(d => {
-        const t = document.getElementById('sar-status').textContent; return t.includes(d) && !t.includes('reading');
+      await p.waitForFunction(at => {
+        const d = document.getElementById('map').dataset; return d.pass.slice(0, 16).replace('T', ' ') === at && 'strong' in d;
       }, want.at, { timeout: 9000 });
-      const got = await p.evaluate(() => [...document.querySelectorAll('.leaflet-control-layers-overlays label')]
-        .map(l => l.textContent).filter(t => /strong|SNR over/.test(t))
-        .reduce((s, t) => s + +t.match(/\((\d+)\)\s*$/)[1], 0));
-      if (got !== want.n || !now.includes(want.at)) bad.push([now.slice(0, 16), want, got]);
-    } catch (e) { bad.push([now.slice(0, 16), want, 'timeout']); }
+      const got = await p.evaluate(() => +document.getElementById('n-ring').textContent + +document.getElementById('n-again').textContent);
+      if (got !== want.n || +(await drawn(p)).strong !== want.n) bad.push([now, want, got]);
+    } catch (e) { bad.push([now, want, 'timeout']); }
   }
   check(`counts equal the detections at ${n} times`, !bad.length && n > 20, bad);
   await p.selectOption('#period', '30'); await slide(p, 'clock', 100); await wait(p, 500);
-  const from = await text(p, '#pass-now');
+  const clock = async () => (await drawn(p)).clock;
+  const from = await clock();
   await p.click('#play'); await wait(p, 1500); await p.click('#play');
-  const at = await text(p, '#pass-now'); await wait(p, 700);
-  check('play moves the clock', at.slice(0, 16) > from.slice(0, 16), [from, at]);
-  check('pause holds it', at === await text(p, '#pass-now'));
+  const at = await clock(); await wait(p, 700);
+  check('play moves the clock', at > from, [from, at]);
+  check('pause holds it', at === await clock());
   await shot(p, 'map-radar-dark');
 }
 
@@ -113,6 +115,7 @@ async function mapReplay(p, check) {
   }
   check(`vessel counts equal the file at ${n} hours`, n > 100 && !bad.length, bad);
   await slide(p, 'hours', 63); await wait(p, 400);
+  await p.click('.folds details:last-child summary');
   await p.click('#theme'); await wait(p, 400);
   check('switching theme keeps the hour', (await text(p, '#replay-now')).includes('2026-03-16 15:00'));
   await shot(p, 'map-replay-dark');
@@ -167,13 +170,15 @@ async function phoneMap(p, check) {
   await shot(p, 'phone-map-top');
   const top = await p.locator('#map').boundingBox();
   check('the map is on the first screen', top.y < PHONE.height * .5, top);
-  await p.evaluate(() => document.getElementById('time').scrollIntoView()); await wait(p, 500);
-  const m = await p.locator('#map').boundingBox();
-  check('controls and map share the screen', m.y < PHONE.height * .7, m);
+  await p.evaluate(() => document.getElementById('map').scrollIntoView()); await wait(p, 500);
+  const m = await p.locator('#clock').boundingBox();
+  check('controls and map share the screen', m.y + m.height < PHONE.height, m);
   await shot(p, 'phone-map-light');
-  check('every mark is explained', await p.locator('.live dl dt').count() === 8 && await p.locator('.live dl').isVisible());
-  await p.click('#lead a[href="#ja"]'); await wait(p, 300);
-  check('the Japanese text opens', await p.locator('#ja dl').first().isVisible());
+  check('every mark is explained', await p.locator('.live .marks > li').count() === 5 && await p.locator('.live .marks').isVisible());
+  await p.click('#lang'); await wait(p, 500);
+  check('it turns Japanese', await p.locator('h1 [lang="ja"]').isVisible() && !await p.locator('h1 [lang="en"]').isVisible()
+    && /衛星が通った時/.test(await text(p, '#pass-now')));
+  await shot(p, 'phone-map-ja');
 }
 async function phone3d(p, check) {
   await wait(p, 800); await shot(p, 'phone-3d-ships');

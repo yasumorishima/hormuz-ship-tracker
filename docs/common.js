@@ -23,15 +23,20 @@ const ON_LIGHT = {
 export const isLight = () => document.documentElement.dataset.theme === 'light';
 export const tone = dark => (isLight() ? ON_LIGHT[dark] : dark);
 
+// The map is in Japanese or English (lang.js); the 3D view says lang="en".
+export const isJa = () => document.documentElement.lang === 'ja';
+export const tr = (en, ja) => (isJa() ? ja : en);
+
 export const TYPES = [
-  { name: 'Tanker',    get colour() { return tone('#ff6b6b'); }, test: t => t >= 80 && t <= 89 },
-  { name: 'Cargo',     get colour() { return tone('#4aa8ff'); }, test: t => t >= 70 && t <= 79 },
-  { name: 'Tug / pilot', get colour() { return tone('#9b7bff'); }, test: t => t >= 50 && t <= 59 },
-  { name: 'Passenger', get colour() { return tone('#4ade80'); }, test: t => t >= 60 && t <= 69 },
-  { name: 'Fishing',   get colour() { return tone('#ffd166'); }, test: t => t === 30 },
-  { name: 'Other / unknown', get colour() { return tone('#8fa3b6'); }, test: () => true },
+  { name: 'Tanker', ja: 'タンカー', get colour() { return tone('#ff6b6b'); }, test: t => t >= 80 && t <= 89 },
+  { name: 'Cargo', ja: '貨物船', get colour() { return tone('#4aa8ff'); }, test: t => t >= 70 && t <= 79 },
+  { name: 'Tug / pilot', ja: 'タグボート・水先船', get colour() { return tone('#9b7bff'); }, test: t => t >= 50 && t <= 59 },
+  { name: 'Passenger', ja: '客船', get colour() { return tone('#4ade80'); }, test: t => t >= 60 && t <= 69 },
+  { name: 'Fishing', ja: '漁船', get colour() { return tone('#ffd166'); }, test: t => t === 30 },
+  { name: 'Other / unknown', ja: 'その他・不明', get colour() { return tone('#8fa3b6'); }, test: () => true },
 ];
 export const typeOf = t => TYPES.find(x => x.test(Number(t)));
+export const typeName = t => tr(t.name, t.ja);
 
 // Anything that came from the dataset listing, an error, or a vessel record
 // came from outside this page. `say` and the popups build markup, so every
@@ -174,3 +179,20 @@ export const day = p => p.when.slice(0, 10);
 // The same rule as sar_places.slot_of.
 export const slotOf = when => when.slice(11, 15);
 export const label = p => `${day(p)} ${p.when.slice(11, 16)} UTC`;
+
+/** Milliseconds of a time written by the collector, which is UTC with or
+ * without saying so. */
+export const utc = s => Date.parse(/(Z|[+-]\d\d:?\d\d)$/.test(String(s)) ? String(s) : `${s}Z`);
+/** A moment for the reader: Japan time on the Japanese page, UTC on the other. */
+export function moment(ms) {
+  if (Number.isNaN(ms)) return tr('unknown', '不明');
+  const d = new Date(ms + (isJa() ? 9 * 3600000 : 0));
+  const clock = d.toISOString().slice(11, 16);
+  if (!isJa()) {
+    return `${d.getUTCDate()} ${d.toLocaleString('en', { month: 'short', timeZone: 'UTC' })} `
+      + `${d.getUTCFullYear()}, ${clock} UTC`;
+  }
+  const year = d.getUTCFullYear() === new Date(Date.now() + 9 * 3600000).getUTCFullYear()
+    ? '' : `${d.getUTCFullYear()}年`;
+  return `${year}${d.getUTCMonth() + 1}月${d.getUTCDate()}日 ${clock}`;
+}
