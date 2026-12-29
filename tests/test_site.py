@@ -265,7 +265,7 @@ class View3dTest(unittest.TestCase):
                        "not a ship count", "The bigger the disc, the longer the object",
                        "may still be a ship", "nothing was observed then",
                        "four times their true height",
-                       "今の様子ではありません", "印の数は船の数ではありません"):
+                       "いまの様子ではありません", "印の数は船の数ではありません"):
             self.assertIn(phrase, self.html)
 
     def test_only_the_land_has_height(self):
@@ -297,7 +297,7 @@ class View3dTest(unittest.TestCase):
         self.assertIn('href="./"', self.raw)
 
     def test_outside_values_are_escaped(self):
-        for expr in ("esc(info.name)", "esc(k)", "esc(v)", "esc(label(p))"):
+        for expr in ("esc(info.name)", "esc(k)", "esc(v)", "esc(passed(p))"):
             self.assertIn(expr, self.js)
 
 
