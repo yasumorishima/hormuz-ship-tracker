@@ -73,9 +73,9 @@
   #about { padding: 4px 16px 28px; }
   #about h2:first-of-type { margin-top: 12px; }
   #key { list-style: none; padding: 0; margin: 6px 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 4px 12px; }
-  #key i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 8px; border: 1px solid var(--dim); vertical-align: -1px; }
+  #key li { display: flex; line-height: 1.6; }
+  #key i { flex: none; margin-top: .4em; display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 8px; border: 1px solid var(--dim); }
   .marks { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; margin: 6px 0 12px; }
-  html[lang="ja"] .marks { grid-template-columns: 5.6em minmax(0, 1fr); }
   .marks dt { font-weight: 700; }
   .folds { margin-top: 18px; border-bottom: 1px solid var(--line); }
   .folds > details { border-top: 1px solid var(--line); }
@@ -104,7 +104,7 @@
     #stage { height: calc(100vh - 150px); height: calc(100dvh - 150px); min-height: 185px; }
     #time { padding-top: 4px; } .slide { margin-top: 0; }
     #now b { font-size: 16px; }
-    #intro { padding: 10px 16px 4px; gap: 8px; } #about { padding: 4px 16px 24px; } h1 { font-size: 19px; }
+    #intro { padding: 10px 16px 4px; gap: 8px; } #about { padding: 4px 16px 24px; } h1 { font-size: 19px; } .tab { font-size: 12px; }
   }
 </style>
 </head>
