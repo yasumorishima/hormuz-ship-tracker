@@ -11,7 +11,6 @@
     catch { return null; }                // storage can be blocked
   };
   const button = () => document.getElementById('theme');
-  // The 3D view is written in English, with lang="en"; the map is in either.
   function face() {
     const ja = root.lang === 'ja';
     if (button()) {

@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ja">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Strait of Hormuz in 3D</title>
+<title data-ja="ホルムズ海峡を立体で見る" data-en="Strait of Hormuz in 3D">ホルムズ海峡を立体で見る | Strait of Hormuz in 3D</title>
 <meta http-equiv="Content-Security-Policy" content="
   default-src 'none';
   script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net;
@@ -11,165 +11,192 @@
   connect-src 'self' https://huggingface.co https://*.hf.co https://cdn.jsdelivr.net;
   img-src 'self' data:;
   base-uri 'none'; form-action 'none';">
-<meta name="description" content="Ship movements off Dubai, and Sentinel-1 radar detections in the Strait of Hormuz, in 3D.">
+<meta name="description" content="ドバイの沖の船の動きと、ホルムズ海峡で衛星のレーダーに写った船くらいの大きさの物を、まわりの山といっしょに立体で見る。Ship movements off Dubai, and Sentinel-1 radar detections in the Strait of Hormuz, in 3D.">
+<script src="lang.js"></script>
 <script src="theme.js"></script>
 <style>
-  :root { --bg: #0f1419; --panel: #171e26; --line: #2a3642; --ink: #e6edf3; --dim: #93a4b5;
-    --accent: #4aa8ff; --sea: #0a1a27; --on: #16304a; --note: #241d0f; --note-ink: #f0dcbb; --glass: #171e26e6; color-scheme: dark; }
+  :root {
+    --bg: #0f1419; --panel: #171e26; --line: #2a3642;
+    --ink: #e6edf3; --dim: #a3b2c1; --accent: #6db8ff; --warn: #ffb648;
+    --sea: #0a1a27; --again: #e9a23b; --on: #16304a; --note: #2c2410; --note-ink: #f0dcbb;
+    --ring: #f2f5f8; --place: #c8d5e1; --glass: #171e26f0; color-scheme: dark; }
   :root[data-theme="light"] { color-scheme: light;
-    --bg: #f4f7fa; --panel: #ffffff; --line: #c9d4de; --ink: #16212c; --dim: #51616f;
-    --accent: #0b62b8; --warn: #c77700; --sea: #d3e4f1; --on: #dcebfa; --note: #fff4dd;
-    --note-ink: #4a3608; --glass: #ffffffe6; }
+    --bg: #ffffff; --panel: #ffffff; --line: #c9d2da; --ink: #14202b; --dim: #46545f;
+    --accent: #0b5aa6; --warn: #c77700; --sea: #d3e4f1; --again: #c25700; --on: #eef1f4; --note: #fff3d1;
+    --note-ink: #3f2d00; --ring: #14202b; --place: #2f3d49; --glass: #fffffff0; }
   * { box-sizing: border-box; }
-  [hidden] { display: none !important; }
-  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
-    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  body { display: flex; flex-direction: column; min-height: 520px; }
-  header { padding: 8px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
-  h1 { display: inline; margin: 0 12px 0 0; font-size: 16px; font-weight: 600; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-size: 15px; line-height: 1.7;
+    font-family: "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Yu Gothic UI", Meiryo, system-ui, sans-serif; }
+  html[lang="ja"] [lang="en"], html[lang="en"] [lang="ja"], [hidden] { display: none !important; }
+  h1, h2, p, ul, dl, dd { margin: 0; }
+  h1 { font-size: 22px; line-height: 1.4; } h1 [lang="ja"] { word-break: keep-all; }
+  h2 { font-size: 17px; line-height: 1.5; margin-top: 20px; }
   a { color: var(--accent); }
-  .narrow { display: none; }
-  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
-  button { font: inherit; color: var(--ink); background: var(--bg); cursor: pointer;
-    border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; min-height: 34px; }
-  button[aria-pressed="true"].tab { border-color: var(--accent); background: var(--on); }
-  button:disabled { opacity: .5; cursor: default; }
-  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  #theme { float: right; margin-left: 12px; font-size: 13px; }
-  .slide { display: flex; align-items: flex-start; gap: 10px; margin-top: 6px; }
-  #play { min-width: 92px; }
-  .time { flex: 1; min-width: 0; }
-  .time input { display: block; width: 100%; height: 34px; margin: 0; accent-color: var(--accent); cursor: pointer; }
-  /* Marks sit under the thumb's centre, which stops half a thumb from each end. */
-  .scale { position: relative; height: 22px; margin: -6px 8px 0; font-size: 11px; color: var(--dim); }
-  .scale span { position: absolute; top: 7px; transform: translateX(-50%); }
-  .scale i { position: absolute; top: 0; width: 2px; height: 6px; margin-left: -1px; background: var(--ink); }
-  #now { min-height: 1.5em; font-variant-numeric: tabular-nums; }
-  #now b { font-size: 17px; margin-right: 6px; }
-  #stage { position: relative; flex: 1 0 auto; height: 66vh; min-height: 300px; overflow: hidden; background: var(--sea); }
+  button { font: inherit; font-weight: 700; color: var(--ink); background: var(--panel); min-height: 44px;
+    padding: 0 14px; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
+  button:disabled, input:disabled { opacity: .5; cursor: default; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 16px; border-bottom: 1px solid var(--line); }
+  .back { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; text-decoration: none; }
+  .back::before { content: ""; width: 8px; height: 8px; margin: 0 10px 0 3px; border: solid currentColor; border-width: 0 0 2px 2px; transform: rotate(45deg); }
+  #lang { font-weight: 400; flex: none; }
+  #intro { padding: 14px 16px 12px; display: grid; gap: 12px; }
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .tab { padding: 6px; line-height: 1.35; }
+  .tab[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+  .notice { background: var(--note); color: var(--note-ink); padding: 10px 12px; border-radius: 6px; font-size: 14px; }
+
+  #stage { position: relative; height: 380px; max-height: 58vh; min-height: 280px; overflow: hidden; background: var(--sea); }
   #stage canvas { display: block; touch-action: none; }
-  #card, #key { position: absolute; background: var(--glass); border: 1px solid var(--line);
-    border-radius: 6px; padding: 8px 10px; font-size: 12px; line-height: 1.6; pointer-events: none; }
-  #card { left: 10px; top: 10px; max-width: min(280px, 80%); }
-  #key { right: 10px; bottom: 10px; }
-  #key hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
-  #key i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+  #home { position: absolute; right: 12px; bottom: 12px; }
+  #card { position: absolute; left: 10px; top: 10px; max-width: min(300px, 80%); background: var(--glass); border: 1px solid var(--line);
+    border-radius: 6px; padding: 8px 12px; font-size: 13px; line-height: 1.6; pointer-events: none; }
   #trouble { position: absolute; inset: 0; margin: auto; height: fit-content; padding: 0 24px; text-align: center; }
-  footer { padding: 8px 16px; background: var(--panel); border-top: 1px solid var(--line);
-    color: var(--dim); font-size: 12px; }
-  footer p { margin: 0 0 4px; max-width: 120ch; }
-  footer strong { color: var(--ink); }
-  footer h2 { margin: 4px 0; font-size: 14px; color: var(--ink); }
-  footer section, footer details { max-width: 120ch; font-size: 13px; line-height: 1.55; }
-  footer dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 6px 0; }
-  footer dt { font-weight: 600; color: var(--ink); } footer dd { margin: 0; }
-  footer summary { padding: 6px 0; color: var(--accent); cursor: pointer; }
-  .credit { font-size: 11px; }
-  @media (max-width: 640px) { .wide { display: none; } .narrow { display: inline; } header { padding: 8px 12px; }
-    h1 { margin-right: 8px; font-size: 15px; } #theme { margin-left: 8px; }
-    .row { gap: 6px; clear: both; } .row button { padding: 5px 8px; font-size: 13px; }
-    #now { min-height: 3.6em; } #key { font-size: 11px; line-height: 1.45; padding: 6px 8px; } #stage { height: 58vh; } }
-  /* A phone on its side: two rows of controls, the scene takes the rest. */
-  @media (max-height: 480px) and (orientation: landscape) {
-    .wide { display: none; } .narrow { display: inline; }
-    body { min-height: 0; } header { padding: 4px 12px; }
-    h1 { margin-right: 8px; font-size: 15px; } #theme { margin-left: 8px; }
-    .row { display: inline-flex; flex-wrap: nowrap; clear: none; gap: 6px; margin: 0 0 0 10px; }
-    .row button { padding: 5px 8px; font-size: 13px; }
-    .slide { margin-top: 2px; } .scale { margin-top: -8px; }
-    #now { min-height: 1.5em; font-size: 12px; } #now b { font-size: 14px; }
-    #stage { flex: none; height: calc(100vh - 132px); height: calc(100dvh - 132px); min-height: 190px; }
-    #key { font-size: 11px; line-height: 1.3; padding: 5px 8px; }
+  #time { padding: 12px 16px 0; }
+  #now { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 14px; min-height: 2em; }
+  #now b { font-size: 19px; line-height: 1.5; font-variant-numeric: tabular-nums; }
+  #now span { color: var(--dim); }
+  .radar #now { min-height: 6.8em; align-content: flex-start; }      /* its line changes length as it plays */
+  .slide { display: flex; align-items: flex-start; gap: 10px; margin-top: 4px; }
+  .slide button { min-width: 100px; white-space: nowrap; }
+  .bar { flex: 1; min-width: 0; }
+  .bar input { display: block; width: 100%; height: 44px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+  /* Marks sit under the thumb's centre, which stops half a thumb from each end. */
+  .scale { position: relative; height: 30px; margin: -6px 8px 0; font-size: 12px; color: var(--dim); }
+  .scale span { position: absolute; top: 10px; transform: translateX(-50%); white-space: nowrap; }
+  .scale i { position: absolute; top: 0; width: 2px; height: 9px; margin-left: -1px; background: var(--ink); }
+  .hint { color: var(--dim); font-size: 13px; }
+  .zone { text-align: center; }
+
+  #about { padding: 4px 16px 28px; }
+  #about h2:first-of-type { margin-top: 12px; }
+  #key { list-style: none; padding: 0; margin: 6px 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 4px 12px; }
+  #key li { display: flex; line-height: 1.6; }
+  #key i { flex: none; margin-top: .4em; display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 8px; border: 1px solid var(--dim); }
+  .marks { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; margin: 6px 0 12px; }
+  .marks dt { font-weight: 700; }
+  .folds { margin-top: 18px; border-bottom: 1px solid var(--line); }
+  .folds > details { border-top: 1px solid var(--line); }
+  summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; font-weight: 700; cursor: pointer; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: ""; flex: none; width: 9px; height: 9px; margin: 0 6px 5px 0; border: solid var(--dim); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  details[open] > summary::after { transform: rotate(-135deg); margin-bottom: -5px; }
+  .fold { padding: 2px 0 18px; display: grid; gap: 10px; font-size: 14px; }
+  .fold p { color: var(--dim); } .fold strong { color: var(--ink); }
+
+  /* Beside each other: a wide screen, and a phone on its side. */
+  @media (min-width: 900px), (max-height: 480px) and (min-width: 600px) and (orientation: landscape) {
+    body { display: grid; grid-template-columns: minmax(0, 1fr) 400px; grid-template-rows: auto auto 1fr; }
+    header { grid-column: 1 / 3; }
+    #view { grid-column: 1; grid-row: 2 / 4; align-self: start; position: sticky; top: 0; padding: 20px 0 20px 28px; }
+    #stage { height: calc(100vh - 230px); max-height: none; min-height: 340px; border: 1px solid var(--line); border-radius: 8px; }
+    #time { padding: 12px 0 0; }
+    #intro { grid-column: 2; padding: 20px 28px 8px; } #about { grid-column: 2; padding: 4px 28px 32px; }
+    h1 { font-size: 26px; }
+    .radar #now { min-height: 4.6em; }
   }
-  @media (max-height: 480px) and (max-width: 640px) and (orientation: landscape) {
-    h1 { position: absolute; clip-path: inset(50%); }        /* still read aloud */
+  @media (max-height: 480px) and (min-width: 600px) and (orientation: landscape) {
+    body { grid-template-columns: minmax(0, 1fr) 270px; font-size: 14px; }
+    header { padding: 0 16px; }
+    #view { padding: 8px 0 8px 16px; }
+    #stage { height: calc(100vh - 150px); height: calc(100dvh - 150px); min-height: 185px; }
+    #time { padding-top: 4px; } .slide { margin-top: 0; }
+    #now b { font-size: 16px; }
+    #intro { padding: 10px 16px 4px; gap: 8px; } #about { padding: 4px 16px 24px; } h1 { font-size: 19px; } .tab { font-size: 12px; }
   }
 </style>
 </head>
 <body>
 <header>
-  <button type="button" id="theme">Light mode</button>
-  <h1>Strait of Hormuz in 3D</h1> <a href="./"><span class="wide">Back to the map</span><span class="narrow">← Map</span></a>
-  <div class="row" role="group" aria-label="What to show">
-    <button type="button" class="tab" id="tab-ships" aria-pressed="true"><span class="wide">Ship movements (Mar–Apr 2026)</span><span class="narrow">Ships, Mar–Apr</span></button>
-    <button type="button" class="tab" id="tab-radar" aria-pressed="false"><span class="wide">Radar, last 30 days</span><span class="narrow">Radar, 30 days</span></button>
-    <button type="button" id="home"><span class="wide">Reset the view</span><span class="narrow">Reset</span></button>
-  </div>
-  <div class="slide">
-    <button type="button" id="play">▶ Play</button>
-    <div class="time"><input type="range" id="clock" min="0" value="0" step="any" aria-label="Date and time" disabled>
-      <div class="scale" id="scale" aria-hidden="true"></div></div>
-  </div>
-  <div id="now" >Loading…</div>
+  <a class="back" href="./"><span lang="ja">地図にもどる</span><span lang="en">Back to the map</span></a>
+  <button type="button" id="lang" data-ja="English" data-en="日本語">English</button>
 </header>
-<div id="stage">
-  <div id="card" hidden></div>
-  <div id="key"></div>
-  <p id="trouble" hidden></p>
-</div>
-<footer>
-  <section id="note-ships">
-    <h2>What you are looking at: ships off Dubai, hour by hour</h2>
-    <p>Ships broadcast their position by radio (AIS). This replays what was received from 14 March to 11 April 2026.
-    <strong>History, not now</strong>, and off Dubai: hardly ever the strait.</p>
-    <dl>
-      <dt>Arrow</dt><dd>A ship on the move, pointing the way it went. The colour is the type of ship.</dd>
-      <dt>Disc</dt><dd>A ship that stayed where it was: in port or at anchor.</dd>
-      <dt>Line</dt><dd>Where that ship was over the past six hours. The fainter, the longer ago.</dd>
-    </dl>
-    <p>One position per ship per hour was kept; the movement between two of them is drawn, not observed. A ship that
-    disappears was not heard, which is not the same as gone.</p>
+<section id="intro">
+  <h1><span lang="ja">ホルムズ海峡を<wbr>立体で見る</span><span lang="en">Strait of Hormuz in 3D</span></h1>
+  <div class="tabs" role="group" data-label-ja="見るもの" data-label-en="What to show">
+    <button type="button" class="tab" id="tab-ships" aria-pressed="true" data-ja="船の動き（3〜4月）" data-en="Ships, Mar–Apr">Ships, Mar–Apr</button>
+    <button type="button" class="tab" id="tab-radar" aria-pressed="false" data-ja="レーダー（30日）" data-en="Radar, 30 days">Radar, 30 days</button>
+  </div>
+  <p class="notice" data-for="ships"><span lang="ja">いまの様子ではありません。2026年3月14日〜4月12日に、ドバイの沖で受信できた船の記録です。海峡そのものは、ほとんど写っていません。</span><span lang="en"><strong>History, not now</strong>: ships heard by radio from 14 March to 11 April 2026, off Dubai, hardly ever the strait.</span></p>
+  <p class="notice" data-for="radar" hidden><span lang="ja">衛星のレーダーに写った、船くらいの大きさの物です。船とは限らないので、印の数は船の数ではありません。</span><span lang="en">What a radar satellite saw: bright objects the size of a vessel. One may be a ship or something else, so this is <strong>not a ship count</strong>.</span></p>
+</section>
+<main id="view">
+  <div id="stage">
+    <div id="card" hidden></div>
+    <button type="button" id="home" data-ja="最初の向き" data-en="Reset the view">Reset the view</button>
+    <p id="trouble" hidden><span lang="ja">このブラウザでは立体を描けません（WebGLが使えないためです）。同じデータは地図で見られます。</span><span lang="en">This browser cannot draw 3D (WebGL is off or missing). The map shows the same data.</span></p>
+  </div>
+  <section id="time" data-label-ja="時間を動かす" data-label-en="Move through time">
+    <div id="now">Loading…</div>
+    <div class="slide">
+      <button type="button" id="play">▶ Play</button>
+      <div class="bar"><input type="range" id="clock" min="0" value="0" step="any" data-label-ja="日時" data-label-en="Date and time" disabled>
+        <div class="scale" id="scale" aria-hidden="true"></div></div>
+    </div>
+    <p class="hint zone" lang="ja">時刻は日本時間です。</p>
   </section>
-  <section id="note-radar" hidden>
-    <h2>What you are looking at: what a radar satellite saw</h2>
-    <p>A Sentinel-1 satellite passes every day or two and takes one radar image. This shows the bright objects in it
-    that are the size of a vessel and 3 km or more from shore.</p>
-    <dl>
-      <dt>Disc</dt><dd>One such object. <strong>The bigger the disc, the longer the object.</strong> It may be a ship or
-      something else, so this is <strong>not a ship count</strong>.</dd>
-      <dt>Orange disc</dt><dd>Seen in the same place again and again: a structure or an anchorage, where the one shown
-      may still be a ship.</dd>
-      <dt>Blue frame</dt><dd>The area that is searched. One pass may see only part of it; the line above the picture
-      says how much.</dd>
+</main>
+<section id="about">
+  <h2 data-for="ships"><span lang="ja">色は、船の種類</span><span lang="en">Colour is the type of ship</span></h2>
+  <h2 data-for="radar" hidden><span lang="ja">色の見方</span><span lang="en">The two colours</span></h2>
+  <ul id="key"></ul>
+  <h2><span lang="ja">印の見方</span><span lang="en">What each mark is</span></h2>
+  <div data-for="ships">
+    <dl class="marks">
+        <dt><span lang="ja">矢印</span><span lang="en">Arrow</span></dt><dd><span lang="ja">動いている船。先が、進んだ向きです。</span><span lang="en">A ship on the move, pointing the way it went.</span></dd>
+        <dt><span lang="ja">丸</span><span lang="en">Disc</span></dt><dd><span lang="ja">その場にいた船。港にいるか、錨を下ろしています。</span><span lang="en">A ship that stayed where it was: in port or at anchor.</span></dd>
+        <dt><span lang="ja">線</span><span lang="en">Line</span></dt><dd><span lang="ja">その船が、6時間のあいだに通った所。うすいほど昔です。あいだの動きは、補って描いています。</span><span lang="en">Where that ship was over the past six hours. The fainter, the longer ago.</span></dd>
     </dl>
-    <p>Between passes the discs stay and fade, because nothing was observed then.</p>
-  </section>
-  <p>Drag to turn, pinch or scroll to zoom, two fingers or right-drag to move. <strong>Tap an arrow or a disc for its
-  details.</strong> Arrows and discs are drawn far larger than life, so that they can be seen. Where they crowd,
-  as off Bandar Abbas, zoom in on them and most come apart.</p>
-  <p id="relief-note"><strong>Mountains are drawn four times their true height</strong>; turn the view to see behind
-  them. Land within a kilometre or two of the sea (about four, away from the strait) is drawn flat, cliffs included.</p>
-  <details lang="ja">
-    <summary>日本語の説明</summary>
-    <h2>船の動き（Ship movements）</h2>
-    <p>船が電波で知らせる位置（AIS）のうち、2026 年 3 月 14 日〜4 月 11 日に受信できたものの再生です。今の様子ではありません。
-    場所はドバイ沖で、海峡はほとんど写っていません。</p>
-    <dl>
-      <dt>矢印</dt><dd>動いている船。先が進んだ向き、色が船の種類です。</dd>
-      <dt>丸い印</dt><dd>その場にとどまっていた船（港や錨地）。</dd>
-      <dt>線</dt><dd>その船が過去 6 時間に通った所。薄いほど昔です。</dd>
+  </div>
+  <div data-for="radar" hidden>
+    <dl class="marks">
+        <dt><span lang="ja">丸</span><span lang="en">Disc</span></dt><dd><span lang="ja">写った物1つ。<strong>大きい丸ほど、長い物</strong>です。</span><span lang="en">One bright object, 3 km or more from shore. <strong>The bigger the disc, the longer the object.</strong></span></dd>
+        <dt><span lang="ja">オレンジ</span><span lang="en">Orange disc</span></dt><dd><span lang="ja">何度も同じ場所に写る物。海の施設か、船が泊まる場所と考えられます。写っているのは船かもしれません。</span><span lang="en">Seen in the same place again and again: a structure or an anchorage, where the one shown may still be a ship.</span></dd>
+        <dt><span lang="ja">青い枠</span><span lang="en">Blue frame</span></dt><dd><span lang="ja">調べている範囲。1回で見えるのは、その一部のこともあります。</span><span lang="en">The area that is searched. One pass may see only part of it; the line under the picture says how much.</span></dd>
     </dl>
-    <p>位置は 1 隻につき 1 時間に 1 点だけで、その間の動きは補って描いています。消えた船は、受信できなかっただけかもしれません。</p>
-    <h2>レーダー（Radar）</h2>
-    <p>1〜2 日に 1 回通る衛星 Sentinel-1 のレーダー画像から、岸から 3km 以上離れた、船くらいの大きさの明るい物を示します。</p>
-    <dl>
-      <dt>丸い印</dt><dd>写った物 1 つ。大きいほど長い物です。船とは限らないので、印の数は船の数ではありません。</dd>
-      <dt>オレンジの印</dt><dd>何度も同じ場所に写る物。海上の施設か錨地と考えられ、写っているのは船かもしれません。</dd>
-      <dt>青い枠</dt><dd>調べている範囲。1 回の通過で見えるのは、その一部のこともあります。</dd>
-    </dl>
-    <p>次の通過までは観測がないので、印を残したまま薄くしていきます。</p>
-    <h2>共通</h2>
-    <p>指 1 本で回す、2 本で拡大・移動。矢印や印をタップすると詳細が出ます。矢印と印は、見えるように実物よりずっと大きく描いています。
-    込み合った所（バンダルアッバス沖など）は、そこを拡大するとほとんどが分かれます。
-    山の高さは実際の 4 倍で、海のすぐそばの陸は崖も平らに描いています。</p>
-  </details>
-  <p class="credit">Coastline: Natural Earth. AIS via aisstream.io. Radar: contains modified Copernicus Sentinel
+  </div>
+  <p class="hint"><span lang="ja">なぞると回り、2本の指で広げると近づきます。パソコンでは、つかんで動かすと回り、ホイールで近づきます。印を押すと、くわしい記録が出ます。</span><span lang="en">Drag to turn, pinch or scroll to zoom, two fingers or right-drag to move. Tap an arrow or a disc for its details.</span></p>
+  <div class="folds">
+    <details data-for="ships"><summary><span lang="ja">消えた船と、あいだの動きについて</span><span lang="en">Ships that disappear</span></summary>
+      <div class="fold">
+        <p lang="ja">船は、自分の位置を電波で知らせています（AIS）。その記録のうち、受信できたものの再生です。</p>
+        <p lang="ja">位置は、1隻につき1時間に1点だけです。そのあいだの動きは、補って描いています。消えた船は、受信できなかっただけかもしれません。1隻も出ない時間は「受信なし」と出ます。船がいなかったという意味ではありません。</p>
+        <p lang="en">Ships broadcast their position by radio (AIS). This replays what was received.</p>
+        <p lang="en">One position per ship per hour was kept; the movement between two of them is drawn, not observed. A ship that disappears was not heard, which is not the same as gone.</p>
+      </div>
+    </details>
+    <details data-for="radar" hidden><summary><span lang="ja">衛星が通らないあいだについて</span><span lang="en">Between two passes</span></summary>
+      <div class="fold">
+        <p lang="ja">衛星（Sentinel-1）は1〜2日に1回通り、レーダーの画像を1枚とります。出しているのは、岸から3km以上離れた、船くらいの大きさの明るい物だけです。</p>
+        <p lang="ja">次に通るまでは観測がないので、丸を残したまま、うすくしていきます。</p>
+        <p lang="en">A Sentinel-1 satellite passes every day or two and takes one radar image. This shows the bright objects in it that are the size of a vessel and 3 km or more from shore.</p>
+        <p lang="en">Between passes the discs stay and fade, because nothing was observed then.</p>
+      </div>
+    </details>
+    <details><summary><span lang="ja">山と印の大きさについて</span><span lang="en">Mountains, and the size of the marks</span></summary>
+      <div class="fold">
+        <p lang="ja">矢印と丸は、見えるように実物よりずっと大きく描いています。込み合った所（バンダルアッバスの沖など）は、そこに近づくと、ほとんどが分かれます。</p>
+        <p lang="en">Arrows and discs are drawn far larger than life, so that they can be seen. Where they crowd, as off Bandar Abbas, zoom in on them and most come apart.</p>
+        <p id="relief-note"><span lang="ja">山の高さは実際の4倍です。山の裏は、向きを変えると見えます。海のすぐそばの陸（1〜2km、海峡から離れた所では4kmほど）は、崖も平らに描いています。</span><span lang="en"><strong>Mountains are drawn four times their true height</strong>; turn the view to see behind them. Land within a kilometre or two of the sea (about four, away from the strait) is drawn flat, cliffs included.</span></p>
+        <p id="flat-note" hidden><span lang="ja">山のデータを読み込めなかったので、陸を平らに描いています。</span><span lang="en">The mountains did not load: the land is drawn flat.</span></p>
+      </div>
+    </details>
+    <details><summary><span lang="ja">データの出どころ・画面の明るさ</span><span lang="en">Sources and brightness</span></summary>
+      <div class="fold">
+        <div><button type="button" id="theme">Light mode</button></div>
+        <p lang="ja">海岸線：Natural Earth。船の電波（AIS）：aisstream.io。レーダー：Copernicus Sentinelのデータ（2026年）を加工。水面の区分：ESA WorldCover 10m v200（CC BY 4.0）。山の高さ：Copernicus WorldDEM-90。決められた表記は、下の英語のとおりです。</p>
+        <p class="credit">Coastline: Natural Earth. AIS via aisstream.io. Radar: contains modified Copernicus Sentinel
   data (2026); water mask ESA WorldCover 10m v200, CC BY 4.0. Mountains: produced using Copernicus WorldDEM-90 ©
   DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018 provided under COPERNICUS by the European Union
   and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do
   not incur any liability for any use of the Copernicus WorldDEM-90.
   <a href="https://github.com/yasumorishima/hormuz-ship-tracker/blob/master/docs/PIPELINE.md">How this is made</a>.</p>
-</footer>
+      </div>
+    </details>
+  </div>
+</section>
 <script type="module" src="view3d.js"></script>
 </body>
 </html>

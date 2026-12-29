@@ -4,9 +4,9 @@
 // the rules for what is shown come from common.js, the same as the 2D map.
 
 import * as THREE from './vendor/three-0.170.0.js';
-import { SAR_BOX, SAR_MIN_SHORE_KM, SAR_MIN_SNR, TREE, TYPES, esc, isLight, label,
-  listAll, nearestPlace, readPasses, readPlaces, recurColour, rowsFor, tone, typeOf,
-  useVersion } from './common.js';
+import { SAR_BOX, SAR_MIN_SHORE_KM, SAR_MIN_SNR, TREE, TYPES, esc, isJa, isLight,
+  listAll, moment, nearestPlace, readPasses, readPlaces, recurColour, rowsFor, tone, tr,
+  typeName, typeOf, useVersion } from './common.js';
 import { HOUR, MAX_KN, dateMarks, km } from './replay.js';
 
 const $ = id => document.getElementById(id);
@@ -36,14 +36,27 @@ try {
   renderer = new THREE.WebGLRenderer({ antialias: true });
 } catch (e) {
   $('trouble').hidden = false;
-  $('trouble').textContent = 'This browser cannot draw 3D (WebGL is off or missing). The map shows the same data.';
+  $('home').hidden = true;
   now.textContent = '';
   throw e;
 }
 renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
 stage.prepend(renderer.domElement);
 renderer.domElement.setAttribute('role', 'img');
-renderer.domElement.setAttribute('aria-label', '3D view; the line above it says what is shown');
+/** Words this script writes once; those that go with the data are in `draw`. */
+const nameScene = () => renderer.domElement.setAttribute('aria-label',
+  tr('3D view; the line under it says what is shown', '立体の図。写っているものは、下の行に書いてあります'));
+nameScene();
+/** A moment, always with its year: the archive is from another season. */
+const moments = ms => {
+  if (!isJa()) return moment(ms);
+  const d = new Date(ms + 9 * HOUR).toISOString();
+  return `${d.slice(0, 4)}年${Number(d.slice(5, 7))}月${Number(d.slice(8, 10))}日 ${Number(d.slice(11, 13))}:${d.slice(14, 16)}`;
+};
+/** What stands in for the readout, kept as a function so that it can be said
+ * again in the other language. */
+let notice = null;
+const say = words => { notice = words; now.textContent = words(); };
 
 // Everything whose colour is not redrawn with the data: [colour, dark value].
 const painted = [];
@@ -280,17 +293,19 @@ async function drawRelief() {
   dirty = true;
 }
 
-for (const [name, lat, lon] of [['Dubai', 25.13, 55.42], ['Jebel Ali', 24.9, 55.12],
-  ['Abu Dhabi', 24.38, 54.5], ['Fujairah', 25.13, 56.28], ['Khasab', 26.1, 56.27],
-  ['Bandar Abbas', 27.25, 56.28], ['Qeshm', 26.8, 55.85], ['Strait of Hormuz', 26.6, 56.6]]) {
+for (const [en, ja, lat, lon] of [['Dubai', 'ドバイ', 25.13, 55.42], ['Jebel Ali', 'ジュベル・アリ', 24.9, 55.12],
+  ['Abu Dhabi', 'アブダビ', 24.38, 54.5], ['Fujairah', 'フジャイラ', 25.13, 56.28], ['Khasab', 'ハサブ', 26.1, 56.27],
+  ['Bandar Abbas', 'バンダルアッバス', 27.25, 56.28], ['Qeshm', 'ケシム島', 26.8, 55.85],
+  ['Strait of Hormuz', 'ホルムズ海峡', 26.6, 56.6]]) {
   const c = document.createElement('canvas');
   c.width = 512; c.height = 96;
   const g = c.getContext('2d');
   const texture = new THREE.CanvasTexture(c);
   texture.colorSpace = 'srgb';
   const write = () => {
+    const name = tr(en, ja);
     g.clearRect(0, 0, c.width, c.height);
-    g.font = '600 52px system-ui, sans-serif';
+    g.font = '600 52px "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", system-ui, sans-serif';
     g.textAlign = 'center'; g.textBaseline = 'middle';
     g.lineWidth = 10; g.strokeStyle = tone(SEA); g.strokeText(name, 256, 48);
     g.fillStyle = tone('#c4d2df'); g.fillText(name, 256, 48);
@@ -298,6 +313,7 @@ for (const [name, lat, lon] of [['Dubai', 25.13, 55.42], ['Jebel Ali', 24.9, 55.
   };
   write();
   document.addEventListener('themechange', write);
+  document.addEventListener('langchange', write);
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture,
     depthTest: false, sizeAttenuation: false, transparent: true }));
   s.scale.set(0.24, 0.045, 1);
@@ -369,9 +385,9 @@ const faded = new THREE.Color();
 const sea = themed({ color: new THREE.Color(tone(SEA)) }, SEA).color;
 
 const shipView = {
-  group: ships, note: 'note-ships', data: null, at: 0,
-  eye: [X(54.8), 42, Z(24.62)], look: [X(55.12), 0, Z(25.3)], back: 1.5,
-  key: () => `${TYPES.map(t => `<i style="background:${t.colour}"></i>${t.name}`).join('<br>')}<span class="wide"><hr>Arrow: moving<br>Disc: staying put<br>Line: its past 6 hours</span>`,
+  group: ships, name: 'ships', data: null, at: 0,
+  eye: [X(54.8), 40, Z(24.5)], look: [X(55.25), 0, Z(25.4)], back: 1.5,
+  key: () => TYPES.map(t => [t.colour, typeName(t)]),
   async load() {
     const r = await fetch('replay.json');
     if (!r.ok) throw new Error(`the archive returned ${r.status}`);
@@ -391,8 +407,9 @@ const shipView = {
     for (const r of this.data.hours[h]) {
       const [mmsi, name, type, flag] = this.data.vessels[r[0]];
       const colour = typeOf(type).colour;
-      const info = { name: name || 'Unnamed', rows: [['Type', typeOf(type).name],
-        ['Speed', `${r[3].toFixed(1)} kn`], ['Flag', flag || 'unrecognised prefix'], ['MMSI', mmsi]] };
+      const info = { name: name || tr('Unnamed', '名前なし'), rows: [[tr('Type', '種類'), typeName(typeOf(type))],
+        [tr('Speed', '速さ'), tr(`${r[3].toFixed(1)} kn`, `${r[3].toFixed(1)}ノット`)],
+        [tr('Flag', '船籍'), flag || tr('unrecognised prefix', '不明')], ['MMSI', mmsi]] };
       const joins = (a, b) => a && b && km(a, b) <= MAX_KN * 1.852 * 2;
       const next = this.byShip[h + 1]?.get(r[0]);
       const prev = this.byShip[h - 1]?.get(r[0]);
@@ -432,10 +449,11 @@ const shipView = {
     }
     finish(moving, still, trail);
     const n = this.data.hours[h].length;
-    const when = new Date(this.t0 + h * HOUR).toISOString();
-    now.innerHTML = `<b>${esc(when.slice(0, 10))} ${esc(when.slice(11, 13))}:00 UTC</b> `
-      + (n ? `${n} ${n === 1 ? 'vessel' : 'vessels'} heard this hour`
-        : 'nothing received this hour: unknown, not empty');
+    stage.dataset.clock = new Date(this.t0 + h * HOUR).toISOString();
+    now.innerHTML = `<b>${esc(moments(this.t0 + h * HOUR))}</b> <span>`
+      + (n ? tr(`${n} ${n === 1 ? 'vessel' : 'vessels'} heard this hour`, `受信した船 ${n}隻`)
+        : tr('nothing received this hour: unknown, not empty',
+          'この1時間は受信なし（船がいないという意味ではありません）')) + '</span>';
   },
 };
 
@@ -459,11 +477,12 @@ radar.add(blips);
   radar.add(box);
 }
 
+const passed = p => moment(Date.parse(p.when));
 const radarView = {
-  group: radar, note: 'note-radar', at: 0, objects: [], shown: null, drawn: null,
-  eye: [X(56.5), 195, Z(25.1)], look: [X(56.5), 0, Z(26.22)], back: 1,
-  key: () => `<i style="background:${tone('#f2f5f8')}"></i>Radar detection<br>`
-    + `<i style="background:${recurColour()}"></i>Recurs in the same place<span class="wide"><hr>Bigger disc: longer object</span>`,
+  group: radar, name: 'radar', at: 0, objects: [], shown: null, drawn: null,
+  eye: [X(56.5), 195, Z(25.1)], look: [X(56.5), 0, Z(26.22)], back: 1.15,
+  key: () => [[tone('#f2f5f8'), tr('Radar detection', '写った物')],
+    [recurColour(), tr('Recurs in the same place', '何度も同じ場所に写る物')]],
   async load() {
     const listing = await listAll(TREE);
     useVersion(listing);
@@ -496,11 +515,17 @@ const radarView = {
     const p = this.passes.filter(q => Date.parse(q.when) <= t + 1000).pop() || this.passes[0];
     const old = Math.max(0, (t - Date.parse(p.when)) / HOUR);
     blips.material.opacity = Math.max(0.3, 1 - 0.7 * old / 72);
-    const when = new Date(t).toISOString();
-    const ago = old < 1 ? 'just now' : old < 48 ? `${Math.round(old)} h earlier` : `${Math.round(old / 24)} days earlier`;
-    now.innerHTML = `<b>${esc(when.slice(0, 10))} ${esc(when.slice(11, 13))}:00 UTC</b> `
-      + `${esc(p.strong)} strong detections in the last radar pass, ${esc(ago)} (${esc(label(p))}), `
-      + `which saw ${esc(Math.min(100, Math.round(p.covered * 100)))}% of the blue frame`;
+    const ago = old < 1 ? tr('just now', 'いま')
+      : old < 48 ? tr(`${Math.round(old)} h earlier`, `${Math.round(old)}時間前`)
+        : tr(`${Math.round(old / 24)} days earlier`, `${Math.round(old / 24)}日前`);
+    const seen = Math.min(100, Math.round(p.covered * 100));
+    stage.dataset.clock = new Date(t).toISOString();
+    stage.dataset.pass = p.when;
+    now.innerHTML = `<b>${esc(moments(Math.floor(t / HOUR) * HOUR))}</b> <span>` + tr(
+      `${esc(p.strong)} strong detections in the last radar pass, ${esc(ago)} (${esc(passed(p))}), `
+        + `which saw ${esc(seen)}% of the blue frame`,
+      `最後に衛星が通ったのは${esc(ago)}（${esc(passed(p))}）。強く写った物は${esc(p.strong)}個、`
+        + `見えたのは青い枠の${esc(seen)}%です。`) + '</span>';
     dirty = true;
     if (this.shown === p.pass) return this.reading;
     this.shown = p.pass;
@@ -516,10 +541,13 @@ const radarView = {
         const metres = Number(r.length_m);
         found.push({ metres, x: X(r.longitude), z: Z(r.latitude),
           colour: place ? recurColour() : tone('#f2f5f8'), info: {
-          name: place ? 'Recurs in the same place: a structure or an anchorage; may still be a ship'
-            : 'Radar detection: a bright object of vessel size, not an identified ship',
-          rows: [['Length', `about ${Math.round(metres)} m`], ['SNR', Number(r.snr).toFixed(1)],
-            ['From shore', `${Number(r.dist_to_land_km).toFixed(1)} km`]] } });
+          name: place ? tr('Recurs in the same place: a structure or an anchorage; may still be a ship',
+            '何度も同じ場所に写る物。海の施設か、船が泊まる場所。写っているのは船かもしれません')
+            : tr('Radar detection: a bright object of vessel size, not an identified ship',
+              'レーダーに写った、船くらいの大きさの物。船と確かめたものではありません'),
+          rows: [[tr('Length', '長さ'), tr(`about ${Math.round(metres)} m`, `約${Math.round(metres)}m`)],
+            [tr('SNR', '写りの強さ（SNR）'), Number(r.snr).toFixed(1)],
+            [tr('From shore', '岸から'), `${Number(r.dist_to_land_km).toFixed(1)}${tr(' km', 'km')}`]] } });
       }
       this.objects = found.sort((a, b) => b.metres - a.metres);     // the small ones on top
       this.resize();
@@ -530,7 +558,8 @@ const radarView = {
       if (this.shown !== p.pass) return;
       this.shown = null;
       stop();
-      now.textContent = `The pass of ${label(p)} did not load: ${e.message}.`;
+      say(() => tr(`The pass of ${passed(p)} did not load: ${e.message}.`,
+        `${passed(p)}の分を読み込めませんでした（${e.message}）。`));
       console.error(e);
     });
     return this.reading;
@@ -545,15 +574,23 @@ let waiting = false;
 let lastFrame = 0;
 const playButton = $('play');
 
+function facePlay() {
+  playButton.textContent = playing ? tr('❚❚ Pause', '❚❚ 止める') : tr('▶ Play', '▶ 再生');
+  playButton.setAttribute('aria-pressed', String(playing));
+}
 function stop() {
   playing = false;
-  playButton.textContent = '▶ Play';
-  playButton.setAttribute('aria-pressed', 'false');
+  facePlay();
+}
+function showKey() {
+  $('key').innerHTML = view.key()
+    .map(([colour, name]) => `<li><i style="background:${colour}"></i>${esc(name)}</li>`).join('');
 }
 function show(at) {
   view.at = Math.max(0, Math.min(view.max, at));
   bar.value = view.at;
   $('card').hidden = true;
+  notice = null;
   const r = view.draw();
   bar.setAttribute('aria-valuetext', now.textContent);
   return r;
@@ -561,10 +598,9 @@ function show(at) {
 function home() {
   camera.position.set(...view.eye);
   controls.target.set(...view.look);
-  // A tall, narrow screen sees less to the sides, so stand further back.
-  if (camera.aspect < 1) {
-    camera.position.sub(controls.target).multiplyScalar(view.back).add(controls.target);
-  }
+  // A narrow picture sees less to the sides, so stand further back.
+  const back = Math.min(view.back, Math.max(1, 1.6 / camera.aspect));
+  camera.position.sub(controls.target).multiplyScalar(back).add(controls.target);
   controls.update();
 }
 
@@ -576,23 +612,32 @@ async function setView(next) {
   const isShips = view === shipView;
   $('tab-ships').setAttribute('aria-pressed', String(isShips));
   $('tab-radar').setAttribute('aria-pressed', String(!isShips));
-  for (const v of [shipView, radarView]) { v.group.visible = v === view; $(v.note).hidden = v !== view; }
+  for (const v of [shipView, radarView]) v.group.visible = v === view;
+  for (const el of document.querySelectorAll('[data-for]')) el.hidden = el.dataset.for !== view.name;
+  document.body.classList.toggle('radar', !isShips);
   $('card').hidden = true;
-  $('key').innerHTML = view.key();
+  showKey();
   $('scale').replaceChildren();
   bar.disabled = playButton.disabled = true;
-  now.textContent = 'Loading…';
+  say(() => tr('Loading…', '読み込んでいます…'));
   home();
   try {
     view.ready ??= view.load();
     await view.ready;
   } catch (e) {
     next.ready = null;                  // coming back tries again
-    if (view === next) now.textContent = `This did not load: ${e.message}.`;
+    if (view === next) say(() => tr(`This did not load: ${e.message}.`, `読み込めませんでした（${e.message}）。`));
     console.error(e);
     return;
   }
   if (view !== next) return;
+  writeScale();
+  bar.max = view.max;
+  bar.disabled = playButton.disabled = false;
+  show(view.at);
+}
+function writeScale() {
+  $('scale').replaceChildren();
   const end = view.t0 + view.max * HOUR;
   const left = t => `${100 * (t - view.t0) / (end - view.t0)}%`;
   for (const t of view.marks()) {
@@ -601,9 +646,6 @@ async function setView(next) {
     $('scale').append(m);
   }
   dateMarks($('scale'), view.t0, end, left);
-  bar.max = view.max;
-  bar.disabled = playButton.disabled = false;
-  show(view.at);
 }
 
 $('tab-ships').addEventListener('click', () => setView(shipView));
@@ -622,8 +664,7 @@ playButton.addEventListener('click', () => {
   if (view.at >= view.max) show(0);
   playing = true;
   lastFrame = performance.now();
-  playButton.textContent = '❚❚ Pause';
-  playButton.setAttribute('aria-pressed', 'true');
+  facePlay();
 });
 
 // A tap, as opposed to a drag, asks what is under it.
@@ -672,17 +713,30 @@ renderer.setAnimationLoop(t => {
 document.addEventListener('themechange', () => {
   for (const [colour, dark] of painted) colour.set(tone(dark));
   paintRelief();
-  $('key').innerHTML = view.key();
-  radarView.shown = null;               // its marks carry the old colours
-  if (!bar.disabled) view.draw();
+  redraw();
+});
+/** The same moment again, in other colours or words. */
+function redraw() {
+  showKey();
+  $('card').hidden = true;
+  radarView.shown = null;               // its marks carry the old ones
+  if (!bar.disabled) { notice = null; view.draw(); bar.setAttribute('aria-valuetext', now.textContent); }
   dirty = true;
+}
+document.addEventListener('langchange', () => {
+  nameScene();
+  facePlay();
+  if (notice) now.textContent = notice();
+  if (!bar.disabled) writeScale();
+  redraw();
 });
 
 scene.add(ships, radar);
 resize();
 drawLand().catch(e => console.error('land mask did not load', e));
 drawRelief().catch(e => {
-  $('relief-note').textContent = 'The mountains did not load: the land is drawn flat.';
+  $('relief-note').hidden = true;
+  $('flat-note').hidden = false;
   console.error('terrain did not load', e);
 });
 setView(shipView);

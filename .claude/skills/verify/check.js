@@ -134,17 +134,19 @@ async function threeD(p, check, open) {
     }
   }
   check('tapping an object opens its card', /MMSI/.test(card), card);
-  const from = await text(p, '#now'); await p.click('#play'); await wait(p, 2000); await p.click('#play');
-  check('play moves the clock', (await text(p, '#now')).slice(0, 16) > from.slice(0, 16), from);
+  const clock = () => p.evaluate(() => document.getElementById('stage').dataset.clock);
+  const from = await clock(); await p.click('#play'); await wait(p, 2000); await p.click('#play');
+  check('play moves the clock', await clock() > from, from);
   await p.click('#tab-radar');
   await p.waitForFunction(() => document.getElementById('stage').dataset.blips > 0, null, { timeout: 30000 });
   const max = +await p.getAttribute('#clock', 'max'), bad = []; let n = 0;
   for (let h = 0; h <= max && bad.length < 3; h += 19, n++) {
     await slide(p, 'clock', h);
-    const now = await text(p, '#now'), want = passAt(now.slice(0, 16));
+    const now = minute(await clock()), want = passAt(now);
     try {
       await p.waitForFunction(k => +document.getElementById('stage').dataset.blips === k, want.n, { timeout: 9000 });
-      if (!now.includes(want.at)) bad.push([now, want]);
+      const at = minute(await p.evaluate(() => document.getElementById('stage').dataset.pass));
+      if (at !== want.at) bad.push([now, want, at]);
     } catch (e) { bad.push([now, want, await blips(p)]); }
   }
   check(`marks equal the detections at ${n} times`, !bad.length && n > 20, bad);
@@ -154,9 +156,10 @@ async function threeD(p, check, open) {
   await p.click('#tab-radar'); await p.waitForFunction(() => document.getElementById('stage').dataset.blips > 0, null, { timeout: 30000 });
   for (const v of [a, 0, a]) await slide(p, 'clock', v);
   await wait(p, 1500);
-  const want = passAt((await text(p, '#now')).slice(0, 16)).n;
+  const want = passAt(minute(await clock())).n;
   check('a quick scrub draws each mark once', await blips(p) === want, [await blips(p), want]);
   const before = await blips(p);
+  await p.click('.folds details:last-child summary');
   await p.click('#theme'); await wait(p, 1200);
   check('light theme, same marks', await theme(p) === 'light' && await blips(p) === before);
   await shot(p, '3d-radar-light');
@@ -185,6 +188,10 @@ async function phone3d(p, check) {
   await p.tap('#tab-radar');
   await p.waitForFunction(() => document.getElementById('stage').dataset.blips > 0, null, { timeout: 30000 });
   await wait(p, 800); check('radar draws', await blips(p) > 0); await shot(p, 'phone-3d-radar');
+  await p.click('#lang'); await wait(p, 500);
+  check('it turns Japanese', await p.locator('h1 [lang="ja"]').isVisible() && !await p.locator('h1 [lang="en"]').isVisible()
+    && /衛星が通った/.test(await text(p, '#now')) && /写った物/.test(await text(p, '#key')));
+  await p.evaluate(() => scrollTo(0, 0));
   await p.setViewportSize({ width: 750, height: 342 }); await wait(p, 600);
   const s = await p.locator('#stage').boundingBox();
   check('on its side, the scene fits the screen', s.y + s.height <= 343 && s.height > 180, s);

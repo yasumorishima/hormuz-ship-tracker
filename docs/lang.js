@@ -3,8 +3,8 @@
 // reader's last choice on this device, then the browser's language.
 //
 // Words that differ stand in the page twice, as lang="ja" and lang="en", and
-// the style sheet shows one of them. What cannot hold two (options, labels for
-// screen readers) carries data-ja / data-en, or data-label-ja / data-label-en.
+// the style sheet shows one of them. What cannot hold two (options, the
+// page's title, labels for screen readers) carries data-ja / data-en, or data-label-ja / data-label-en.
 (() => {
   const KEY = 'hormuz-lang';
   const root = document.documentElement;
@@ -20,7 +20,6 @@
     for (const el of document.querySelectorAll('[data-label-ja]')) {
       el.setAttribute('aria-label', el.dataset[l === 'ja' ? 'labelJa' : 'labelEn']);
     }
-    document.title = l === 'ja' ? 'ホルムズ海峡の船とレーダー' : 'Strait of Hormuz — ships and radar';
   }
   function set(l) {
     if (root.lang === l) return;

@@ -23,7 +23,7 @@ const ON_LIGHT = {
 export const isLight = () => document.documentElement.dataset.theme === 'light';
 export const tone = dark => (isLight() ? ON_LIGHT[dark] : dark);
 
-// The map is in Japanese or English (lang.js); the 3D view says lang="en".
+// The pages are in Japanese or English (lang.js).
 export const isJa = () => document.documentElement.lang === 'ja';
 export const tr = (en, ja) => (isJa() ? ja : en);
 
