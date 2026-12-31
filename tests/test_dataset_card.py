@@ -16,7 +16,7 @@ import fnmatch
 import sys
 import tempfile
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -52,11 +52,7 @@ class CardTest(unittest.TestCase):
         default = next(c for c in meta["configs"] if c["config_name"] == "default")
         globs = [entry["path"] for entry in default["data_files"]]
 
-        written = [
-            hf_store.shard_path(datetime(2026, 9, 16, 7, 22, 0, tzinfo=timezone.utc)),
-            hf_store.daily_path(datetime(2026, 9, 16)),
-            hf_store.LEGACY_FILE,
-        ]
+        written = [hf_store.daily_path(datetime(2026, 9, 16)), hf_store.LEGACY_FILE]
         for path in written:
             self.assertTrue(
                 any(fnmatch.fnmatch(path, g) for g in globs),
@@ -66,7 +62,7 @@ class CardTest(unittest.TestCase):
     def test_the_first_split_of_each_config_has_a_concrete_path(self):
         """Feature inference walks the splits in the order they are written.
 
-        `daily/` and `raw/` are empty until collection starts, and a config
+        A glob can turn out empty, and a config
         whose leading splits all resolve to nothing fails to build — taking
         the viewer with it. Putting the concrete file first is load-bearing,
         not cosmetic.
@@ -77,10 +73,11 @@ class CardTest(unittest.TestCase):
                              f"{config['config_name']} leads with a glob: {first}")
 
     def test_every_advertised_glob_can_match_something(self):
+        """raw/ emptied when collection ended, and one split without a file
+        broke the viewer and load_dataset for every split (2026-12-31)."""
         meta = front_matter()
         default = next(c for c in meta["configs"] if c["config_name"] == "default")
         written = [
-            hf_store.shard_path(datetime(2026, 9, 16, 7, 22, 0, tzinfo=timezone.utc)),
             hf_store.daily_path(datetime(2026, 9, 16)),
             hf_store.LEGACY_FILE,
         ]

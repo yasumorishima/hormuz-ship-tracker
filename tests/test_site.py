@@ -141,22 +141,11 @@ class PageTest(unittest.TestCase):
                 found += 1
         self.assertGreaterEqual(found, 3, "the imports vanished; this checked nothing")
 
-    def test_the_bounding_box_matches_the_collector(self):
-        """Read the collector's box out of its source rather than importing it.
-
-        Importing `ais_parse` here would need a `land_filter` stub, and a stub
-        left in `sys.modules` is exactly the leak that made the window-loop
-        tests depend on a neighbouring module's global. A regex over one
-        literal is cheaper than that, and cannot leak.
-        """
-        source = (ROOT / "src" / "ais_parse.py").read_text(encoding="utf-8")
-        # The box is overridable for diagnostic runs, so match the default
-        # inside the fallback rather than a bare assignment.
-        m = re.search(r"^HOME_BBOX = (\[\[.+\]\])$", source, re.M)
-        self.assertIsNotNone(m, "HOME_BBOX is no longer a literal in ais_parse.py")
-        self.assertIn(m.group(1), self.js,
-                      "the page's bounding box has drifted from the collector's")
-
+    def test_the_page_says_the_radio_feed_is_over(self):
+        text = " ".join(self.html.split())
+        for phrase in ("No longer collected.", "aisstream.io, which closed in December 2026",
+                       "いまは集めていません", "aisstream.io（2026年12月で終了）"):
+            self.assertIn(phrase, text)
 
     def test_no_script_runs_inline(self):
         """The policy forbids inline script on purpose.
@@ -197,8 +186,7 @@ class PageTest(unittest.TestCase):
         """A file name in the listing reaches the status line. Nothing outside
         this page may arrive as markup."""
         self.assertIn("const esc =", self.js)
-        for expr in ("esc(source.path)", "esc(e.message)", "esc(v.ship_name",
-                     "esc(val)"):
+        for expr in ("esc(e.message)", "esc(val)"):
             self.assertIn(expr, self.js)
         for expr in ("esc(e.message)}.`", "esc(label(p))", "esc(age)"):
             self.assertIn(expr, self.js)

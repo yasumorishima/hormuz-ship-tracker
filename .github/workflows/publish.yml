@@ -1,18 +1,16 @@
 name: Publish snapshot
 
-# Rebuilds a working database from the Hub dataset, re-renders the snapshot,
-# heatmap and stats, and commits them to docs/.
+# By hand: rebuilds a working database from the Hub dataset, re-renders the
+# snapshot, heatmap and stats, and commits them to docs/. It ran every three
+# hours until the AIS feed closed on 2026-12-31 (docs/PIPELINE.md); with nothing
+# new to draw it would commit an empty picture eight times a day.
 #
-# Only `positions` is rebuilt. The analytics engine (transit detection) does
-# not run in this pipeline — see docs/PIPELINE.md.
-#
-# The scheduled workflows in this repository would be disabled after 60 days
-# without repository activity, so this also re-asserts them explicitly rather
-# than relying on its own commit to reset the timer.
+# Once a day: only the last step. GitHub disables scheduled workflows after 60
+# days without repository activity, and the radar collector commits nothing here.
 
 on:
   schedule:
-    - cron: '13 */3 * * *'
+    - cron: '13 5 * * *'
   workflow_dispatch:
     inputs:
       memo:
@@ -45,31 +43,30 @@ jobs:
       HF_TOKEN: ${{ secrets.HF_TOKEN }}
       LOAD_HOURS: ${{ inputs.hours || '48' }}
       AIS_SNAPSHOT_HOURS: ${{ inputs.hours || '48' }}   # the snapshot shows what was loaded
-      CONFIGURED: ${{ secrets.HF_TOKEN != '' }}
+      RENDER: ${{ github.event_name == 'workflow_dispatch' && secrets.HF_TOKEN != '' }}
     steps:
-      - name: Skip while HF_TOKEN is unset
-        if: env.CONFIGURED != 'true'
-        run: |
-          echo "::warning::HF_TOKEN is not set on this repository, so there is nothing this run can do. See docs/PIPELINE.md."
+      - name: Say so when a run by hand has no token
+        if: github.event_name == 'workflow_dispatch' && env.RENDER != 'true'
+        run: echo "::warning::HF_TOKEN is not set on this repository, so nothing was rendered. See docs/PIPELINE.md."
 
       - uses: actions/checkout@v4
-        if: env.CONFIGURED == 'true'
+        if: env.RENDER == 'true'
         with:
           # The credential is not needed until the push, and pip runs first.
           persist-credentials: false
 
       - uses: actions/setup-python@v5
-        if: env.CONFIGURED == 'true'
+        if: env.RENDER == 'true'
         with:
           python-version: '3.12'
           cache: pip
           cache-dependency-path: requirements-publish.txt
 
-      - if: env.CONFIGURED == 'true'
+      - if: env.RENDER == 'true'
         run: pip install -r requirements-publish.txt
 
       - name: Rebuild the working database from the Hub
-        if: env.CONFIGURED == 'true'
+        if: env.RENDER == 'true'
         run: |
           set -o pipefail   # without this the exit status would be tee's
           mkdir -p work
@@ -81,13 +78,13 @@ jobs:
           PY
 
       - name: Nothing heard
-        if: env.CONFIGURED == 'true' && env.LOADED_ROWS == '0'
+        if: env.RENDER == 'true' && env.LOADED_ROWS == '0'
         run: |
           echo "::warning::the last ${LOAD_HOURS}h of the dataset hold no positions, so only the snapshot is redrawn, and it says that nothing was received. While the feed has no coverage for this area that is the expected state, not a fault here."
 
 
       - name: Render snapshot, heatmap and stats
-        if: env.CONFIGURED == 'true'
+        if: env.RENDER == 'true'
         run: |
           python src/snapshot.py "$AIS_DB_PATH" "$AIS_OUTPUT_DIR"
           # Without rows the other two keep the last period that had some; both
@@ -100,7 +97,7 @@ jobs:
           python src/stats_report.py --db "$AIS_DB_PATH" --output docs/STATS.md
 
       - name: Copy whatever was rendered into docs/
-        if: env.CONFIGURED == 'true'
+        if: env.RENDER == 'true'
         run: |
           # A renderer can decide there is nothing to draw and exit 0 without
           # writing a file; that is not a reason to fail the job here.
@@ -110,7 +107,7 @@ jobs:
           ls -l docs/
 
       - name: Commit if anything changed
-        if: env.CONFIGURED == 'true'
+        if: env.RENDER == 'true'
         env:
           PUSH_TOKEN: ${{ github.token }}
         run: |
@@ -136,7 +133,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for wf in collect.yml compact.yml publish.yml sar-collect.yml schedule-watch.yml; do
+          for wf in compact.yml publish.yml sar-collect.yml schedule-watch.yml; do
             gh api -X PUT "repos/${{ github.repository }}/actions/workflows/$wf/enable" \
               && echo "enabled $wf" || echo "::warning::could not re-assert $wf"
           done

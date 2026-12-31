@@ -1,17 +1,14 @@
 name: Collect AIS window
 
-# aisstream.io only pushes, so there is no endpoint to poll for "the current
-# fleet". This opens the stream for 30 minutes, keeps one position per vessel
-# every two minutes, and writes that sample to the Hub dataset. It is a sample of the
-# fleet, not a continuous track — see docs/PIPELINE.md.
+# Not scheduled since 2026-12-31: aisstream.io closed that day and
+# stream.aisstream.io no longer has an address. By hand only, kept for a feed
+# that speaks the same protocol. What it did, and why it stopped, is in
+# docs/PIPELINE.md.
+#
+# It opens the stream for 30 minutes, keeps one position per vessel every two
+# minutes, and writes that sample to the Hub dataset.
 
 on:
-  schedule:
-    # Off the hour on purpose: scheduled runs are delayed most at :00.
-    # The window is longer than this interval. GitHub starts a few runs a day,
-    # never two within 110 minutes in 418 runs to 2026-12-22, so they do not
-    # overlap; if they ever did, the concurrency group below queues them.
-    - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
     inputs:
       memo:

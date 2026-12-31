@@ -5,23 +5,9 @@ import {
 } from './common.js';
 import { HOUR, dateMarks, player, setupReplay } from './replay.js';
 
-// Matches the collector's bounding box (src/ais_parse.py).
-const BBOX = [[22.0, 48.0], [30.5, 60.0]];
-
-// The AIS "not available" sentinel, and the receiver glitches above it. Same
-// filter the rendered snapshots use, so the map and the PNGs agree.
-const isAnomalous = v => v.speed === null || v.speed === undefined || v.speed >= 40;
-
-const status = document.getElementById('status');
-const say = html => { status.innerHTML = html; };
-
-const narrow = document.getElementById('map').clientWidth < 640;
 const map = L.map('map', { preferCanvas: true, zoomSnap: 0.25, attributionControl: false })
-  // The whole Gulf turns the strait into one blot, so the map opens on the
-  // strait and the waters off Dubai, where most of the vessels heard are. On a
-  // phone that is too small to tell circles apart: the radar box only, and a
-  // line on the map says where the vessels are.
-  .fitBounds(narrow ? SAR_BOX : [[24.95, 54.9], SAR_BOX[1]], { padding: [0, 0] });
+  // What radar searches: water outside it would look empty, not unsearched.
+  .fitBounds(SAR_BOX, { padding: [0, 0] });
 map.createPane('land');
 map.getPane('land').style.zIndex = 250;
 map.createPane('names');
@@ -62,43 +48,9 @@ fetch('land_mask.geojson')
   })
   .catch(e => console.error('land mask did not load', e));
 
-const area = L.rectangle(BBOX, { color: tone('#4aa8ff'), weight: 1, dashArray: '5 5', fill: false })
-  .addTo(map).bindTooltip(() => tr('Where ships are listened for', '船の電波を聞いている範囲'));
 // What radar searches; not on the map beside the archive.
 const radarFrame = L.rectangle(SAR_BOX, { color: tone('#4aa8ff'), weight: 1.5, opacity: 0.8, fill: false })
   .addTo(map).bindTooltip(() => tr('Searched by radar', 'レーダーで調べている範囲'));
-
-/** Newest file worth drawing, and an honest label for it. */
-function chooseSource(entries) {
-  const files = entries.filter(e => e.type === 'file' && e.path.endsWith('.parquet'));
-  const newest = prefix => files
-    .filter(f => f.path.startsWith(prefix))
-    .sort((a, b) => a.path < b.path ? 1 : -1)[0];
-
-  const shard = newest('raw/');
-  if (shard) return { path: shard.path, kind: 'window' };
-  const day = newest('daily/');
-  if (day) return { path: day.path, kind: 'day' };
-  if (files.some(f => f.path === 'positions.parquet')) {
-    return { path: 'positions.parquet', kind: 'archive' };
-  }
-  return null;
-}
-
-/** Latest row per vessel, anomalies dropped. */
-function latestPerVessel(rows) {
-  const seen = new Map();
-  for (const r of rows) {
-    if (r.latitude === null || r.longitude === null) continue;
-    if (isAnomalous(r)) continue;
-    const prev = seen.get(r.mmsi);
-    if (!prev || String(r.timestamp) > String(prev.timestamp)) seen.set(r.mmsi, r);
-  }
-  return [...seen.values()];
-}
-
-const COLUMNS = ['mmsi', 'timestamp', 'latitude', 'longitude', 'speed',
-                 'course', 'ship_name', 'ship_type', 'destination', 'flag'];
 
 function ago(iso) {
   const t = utc(iso);
@@ -110,43 +62,9 @@ function ago(iso) {
   return tr(`${Math.round(hours / 24)} days ago`, `${Math.round(hours / 24)}日前`);
 }
 
-const KIND = {
-  window: ['the most recent collection window', '最後に電波を聞いた時'],
-  day: ['the most recent compacted day', '最後の1日分'],
-  archive: ['the 2026-03 to 2026-04 archive, collected continuously on a Raspberry Pi', '2026年3〜4月'],
-};
-
-// 'radar' (today's positions and one radar pass) or 'replay' (the archive).
+// 'radar' (one radar pass) or 'replay' (the AIS archive).
 // Never both: two dates on one map would read as one moment.
 let mode = 'radar';
-let liveLayer = null;
-let liveVessels = [];
-
-function draw(vessels) {
-  const layer = L.layerGroup();
-  liveLayer = layer;
-  liveVessels = vessels;
-  if (mode === 'radar') layer.addTo(map);
-  for (const v of vessels) {
-    const t = typeOf(v.ship_type);
-    const unknown = tr('unknown', '不明');
-    const speed = v.speed === null || v.speed === undefined
-      ? unknown : tr(`${Number(v.speed).toFixed(1)} kn`, `${Number(v.speed).toFixed(1)}ノット`);
-    const dl = [
-      [tr('Type', '種類'), typeName(t)], [tr('Speed', '速さ'), speed],
-      [tr('Course', '進む向き'), v.course === null || v.course === undefined
-        ? unknown : tr(`${Math.round(Number(v.course))}°`, `北から右回りに${Math.round(Number(v.course))}度`)],
-      [tr('Destination', '行き先'), v.destination || '—'],
-      [tr('Flag', '船籍'), v.flag || tr('unrecognised prefix', '不明')],
-      ['MMSI', v.mmsi], [tr('Reported', '届いた時'), moment(utc(v.timestamp))],
-    ].map(([k, val]) => `<dt>${k}</dt><dd>${esc(val)}</dd>`).join('');
-    L.circleMarker([v.latitude, v.longitude], {
-      radius: 4, color: t.colour, weight: 1, fillColor: t.colour, fillOpacity: 0.75,
-    }).bindPopup(`<strong>${esc(v.ship_name || tr('Unnamed', '名前なし'))}</strong><dl>${dl}</dl>`)
-      .addTo(layer);
-  }
-  return layer;
-}
 
 /** The colours of the ship types, beside the mark they belong to. */
 function drawTypes() {
@@ -155,51 +73,9 @@ function drawTypes() {
   }
 }
 
-/** Vessels the reader cannot see from here should not read as missing. */
-function countInView() {
-  const el = document.getElementById('in-view');
-  const away = liveVessels.filter(v => !map.getBounds().contains([v.latitude, v.longitude]));
-  el.hidden = !away.length;
-  const all = away.length === liveVessels.length;
-  const dubai = away.filter(v => v.latitude < 25.9 && v.longitude < 55.9).length > away.length / 2;
-  el.textContent = tr(`${all ? `All ${away.length}` : `${away.length} of the ${liveVessels.length}`} filled dots are outside this view`
-      + `${dubai ? ', mostly off Dubai to the south-west' : ''}: zoom out`,
-    `塗った丸は、${liveVessels.length}つ${all ? 'とも' : `のうち${away.length}つが`}画面の外です${dubai ? '（多くは左下のドバイの沖）' : ''}。縮小すると見えます`);
-}
-map.on('moveend', countInView);
-
-/** What the page says about the vessels; said again when the language changes. */
-let sayVessels = () => {};
-
-async function load(listing) {
-  const source = chooseSource(listing);
-  if (!source) throw new Error('the dataset holds no parquet files yet');
-
-  const rows = await readRows(source.path, COLUMNS);
-  const vessels = latestPerVessel(rows);
-
-  draw(vessels);
-  document.getElementById('n-ship').textContent = vessels.length;
-
-  const newest = vessels.reduce(
-    (a, v) => (a === null || String(v.timestamp) > a ? String(v.timestamp) : a), null);
-  sayVessels = () => {
-    const age = newest ? ago(newest) : null;
-    say(tr(`These are from ${KIND[source.kind][0]}${age ? `, reported <b>${age}</b>` : ''}.`
-        + (source.kind === 'archive' ? ' <b>Collection has not started yet</b>, so this is history, not now.' : ''),
-      `${KIND[source.kind][1]}の記録で、${age ? `いちばん新しいもので<b>${age}</b>` : 'いつのものかは分かりません'}です。`));
-    document.getElementById('source').innerHTML = tr(`The vessels on the map were read from <code>${esc(source.path)}</code>.`,
-      `いま地図に出している船は <code>${esc(source.path)}</code> から読みました。`);
-    countInView();
-  };
-  sayVessels();
-}
-
 // ------------------------------------------------------------------ radar --
 
-// Sentinel-1 detections, drawn from the newest pass on the Hub. Kept apart
-// from the AIS layer in every way: its own status line, its own marks,
-// its own failure. A radar detection is a bright object of the right size,
+// Sentinel-1 detections, drawn from the newest pass on the Hub. A radar detection is a bright object of the right size,
 // not a ship, and nothing here joins it to an AIS identity.
 //
 const sarStatus = document.getElementById('sar-status');
@@ -681,12 +557,10 @@ function setMode(next) {
   document.body.classList.toggle('replaying', old);
   if (old) {
     radar?.hide();
-    liveLayer?.remove();
     radarFrame.remove();
     replay.open().then(() => map.invalidateSize());
   } else {
     replay.close();
-    liveLayer?.addTo(map);
     radarFrame.addTo(map);
     if (stale) radar?.reword();
     stale = false;
@@ -695,9 +569,7 @@ function setMode(next) {
   map.invalidateSize();
 }
 document.addEventListener('themechange', () => {
-  area.setStyle({ color: tone('#4aa8ff') });
   radarFrame.setStyle({ color: tone('#4aa8ff') });
-  if (liveLayer) { liveLayer.remove(); draw(liveVessels); }
   drawTypes();
   if (mode === 'replay') replay.redraw(); else radar?.repaint();
 });
@@ -714,10 +586,8 @@ function reword() {
 }
 document.addEventListener('langchange', () => {
   reword();
-  if (liveLayer) { liveLayer.remove(); draw(liveVessels); }
-  sayVessels();
   replay.redraw();
-  if (mode === 'radar') radar?.reword(); else stale = true;
+  if (mode === 'radar' && radar) radar.reword(); else stale = true;
 });
 let stale = false;                      // the radar's words are of the other language
 reword();
@@ -727,26 +597,19 @@ document.getElementById('tab-replay').addEventListener('click', () => setMode('r
 async function main() {
   const listing = await listAll(TREE);
   useVersion(listing);
-  // Neither layer waits for, or fails with, the other.
-  await Promise.all([
-    load(listing).catch(e => {
-      sayVessels = () => say(tr(`Could not draw the vessels: ${esc(e.message)}. The data is still there: `
-        + `<a href="https://huggingface.co/datasets/${REPO}">browse the dataset</a>.`,
-      `船の記録を読み込めませんでした（${esc(e.message)}）。<a href="https://huggingface.co/datasets/${REPO}">元のデータ</a>は見られます。`));
-      sayVessels();
-      console.error(e);
-    }),
-    loadSar(listing).then(r => { radar = r; if (mode === 'replay') r?.hide(); }).catch(e => {
-      saySar(tr(`Radar layer did not load: ${esc(e.message)}.`, `レーダーの記録を読み込めませんでした（${esc(e.message)}）。`));
-      console.error(e);
-    }),
-  ]);
+  try {
+    radar = await loadSar(listing);
+    if (stale && mode === 'radar') { radar?.reword(); stale = false; }
+    if (mode === 'replay') radar?.hide();
+  } catch (e) {
+    saySar(tr(`Radar layer did not load: ${esc(e.message)}.`, `レーダーの記録を読み込めませんでした（${esc(e.message)}）。`));
+    console.error(e);
+  }
 }
 
 main().catch(e => {
-  say(tr(`Could not list the dataset: ${esc(e.message)}. `
+  saySar(tr(`Radar layer did not load: the dataset could not be listed (${esc(e.message)}). `
     + `<a href="https://huggingface.co/datasets/${REPO}">Browse it directly</a>.`,
-  `データの一覧を読み込めませんでした（${esc(e.message)}）。<a href="https://huggingface.co/datasets/${REPO}">元のデータを直接見る</a>`));
-  saySar(tr('Radar layer did not load: the dataset could not be listed.', 'データの一覧を読めないため、レーダーの記録も出せません。'));
+  `データの一覧を読み込めないため、レーダーの記録を出せません（${esc(e.message)}）。<a href="https://huggingface.co/datasets/${REPO}">元のデータを直接見る</a>`));
   console.error(e);
 });

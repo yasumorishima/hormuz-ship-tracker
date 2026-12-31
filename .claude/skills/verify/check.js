@@ -177,7 +177,7 @@ async function phoneMap(p, check) {
   const m = await p.locator('#clock').boundingBox();
   check('controls and map share the screen', m.y + m.height < PHONE.height, m);
   await shot(p, 'phone-map-light');
-  check('every mark is explained', await p.locator('.live .marks > li').count() === 5 && await p.locator('.live .marks').isVisible());
+  check('every mark is explained', await p.locator('.live .marks > li').count() === 3 && await p.locator('.live .marks').isVisible());
   await p.click('#lang'); await wait(p, 500);
   check('it turns Japanese', await p.locator('h1 [lang="ja"]').isVisible() && !await p.locator('h1 [lang="en"]').isVisible()
     && /衛星が通った時/.test(await text(p, '#pass-now')));

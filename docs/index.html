@@ -15,7 +15,7 @@
   connect-src 'self' https://huggingface.co https://*.hf.co https://cdn.jsdelivr.net;
   img-src 'self' data:;
   base-uri 'none'; form-action 'none';">
-<meta name="description" content="ホルムズ海峡のまわりで、衛星のレーダーに写った船くらいの大きさの物と、電波で場所を知らせた船の地図。Sentinel-1 radar detections and sampled AIS vessel positions in the Strait of Hormuz, read straight from the public Hugging Face dataset.">
+<meta name="description" content="ホルムズ海峡のまわりで、衛星のレーダーに写った船くらいの大きさの物の地図と、2026年3〜4月の船の動きの記録。Sentinel-1 radar detections around the Strait of Hormuz, and a replay of ship positions from March and April 2026.">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
       integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 <script src="lang.js"></script>
@@ -61,8 +61,6 @@
   .tabs { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 10px; padding-bottom: 10px; }
   .stage { position: relative; }
   #map { height: 414px; max-height: 58vh; min-height: 300px; background: var(--sea); font: inherit; }
-  #in-view { position: absolute; left: 10px; bottom: 8px; z-index: 900; max-width: calc(100% - 20px); font-size: 13px; line-height: 1.4;
-    background: var(--glass); padding: 4px 8px; border-radius: 4px; }
   #time { padding-top: 14px; padding-bottom: 6px; }
   .now { min-height: 6.6em; margin-bottom: 4px; }
   #replay-now { min-height: 3.6em; }
@@ -79,7 +77,7 @@
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
   .hint { color: var(--dim); font-size: 13px; }
   #sar-status { color: var(--dim); margin-top: 10px; }
-  #sar-status b, #status b { color: var(--ink); }
+  #sar-status b { color: var(--ink); }
 
   #about { padding-top: 14px; padding-bottom: 28px; }
   .marks { list-style: none; padding: 0; margin: 8px 0 0; }
@@ -90,7 +88,6 @@
   .again { border-color: var(--again); }
   .ship { background: var(--accent); border-color: var(--accent); width: 12px; height: 12px; margin-left: 1px; }
   .frame { border-radius: 0; width: 18px; border-color: var(--accent); }
-  .dashed { border-style: dashed; border-width: 1px; }
   .line { height: 0; border: 0; border-top: 3px solid var(--accent); border-radius: 0; width: 18px; margin-top: 11px; }
   .types { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 4px; font-size: 13px; color: var(--ink); }
   .types i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
@@ -164,7 +161,7 @@
     <h1><span lang="ja">ホルムズ海峡の<wbr>船とレーダー</span><span lang="en">Strait of Hormuz: ships and radar</span></h1>
     <button type="button" id="lang" data-ja="English" data-en="日本語">English</button>
   </div>
-  <p class="notice pad live"><span lang="ja">いまの船の動きではありません。輪は、レーダーに写った「船くらいの大きさの物」で、数は船の数ではありません。</span><span lang="en">Samples, not live traffic. Circles are things the size of a ship in a radar image. They are <strong>not ships</strong>, and their number is not a number of ships.</span></p>
+  <p class="notice pad live"><span lang="ja">いまの船の動きではありません。輪は、レーダーに写った「船くらいの大きさの物」で、数は船の数ではありません。</span><span lang="en">Not live traffic. Circles are things the size of a ship in a radar image. They are <strong>not ships</strong>, and their number is not a number of ships.</span></p>
   <p class="notice pad old"><span lang="ja">2026年3月14日から4月11日までの記録の再生で、いまの様子ではありません。場所は<strong>ドバイの沖</strong>で、海峡はほとんど写っていません。</span><span lang="en"><strong>History, not now</strong>: 14&nbsp;March to 11&nbsp;April 2026, off <strong>Dubai, hardly ever the strait</strong>.</span></p>
   <div class="tabs pad" role="group" data-label-ja="見るもの" data-label-en="What to look at">
     <button type="button" class="tab" id="tab-radar" aria-pressed="true" data-ja="レーダー" data-en="Radar">Radar</button>
@@ -173,7 +170,7 @@
   </div>
 </header>
 <main id="view">
-  <div class="stage"><div id="map"></div><p id="in-view" class="live" hidden></p></div>
+  <div class="stage"><div id="map"></div></div>
   <section id="time" class="pad" data-label-ja="時間を動かす" data-label-en="Move through time">
     <div class="live">
       <div id="history" hidden>
@@ -222,25 +219,13 @@
         <span lang="ja">10回以上、違う角度からも同じ場所に写った物。海の施設か、船が入れ替わって泊まる場所で、船のこともあります</span>
         <span lang="en">Seen here in ten or more passes, from more than one angle: a platform, or an anchorage that different ships use in turn, so the one shown may still be a ship.</span>
       </div><b id="n-again">–</b></li>
-      <li><i class="mark ship"></i><div>
-        <strong lang="ja">塗った丸</strong><strong lang="en">Filled dot</strong>
-        <span lang="ja">自分の場所を電波（AIS）で知らせた船。ほとんどがドバイの沖です。日付を動かしても、いつも最後に届いた分を出します。色は船の種類です。</span>
-        <span lang="en">A ship that said by radio (AIS) where it was, mostly off Dubai. Always the latest collected, whatever date the slider shows. The colour is its type.</span>
-        <span id="status"><span lang="ja">読み込んでいます</span><span lang="en">Loading positions from the dataset…</span></span>
-        <div class="types"></div>
-      </div><b id="n-ship">–</b></li>
       <li><i class="mark frame"></i><div>
         <strong lang="ja">青い枠</strong><strong lang="en">Blue frame</strong>
         <span lang="ja">レーダーで調べている範囲。1回に見えるのはその一部で、残りは「何もない」のではなく「見ていない」所です</span>
         <span lang="en">The area searched by radar. One pass sees only part of it; where it did not look is unobserved, not empty.</span>
       </div></li>
-      <li><i class="mark frame dashed"></i><div>
-        <strong lang="ja">点線の枠</strong><strong lang="en">Dashed frame</strong>
-        <span lang="ja">船の電波を聞いている範囲。ペルシャ湾の全体なので、縮小すると見えます</span>
-        <span lang="en">The area in which ships' radio is listened for. It takes in the whole Gulf: zoom out to see it.</span>
-      </div></li>
     </ul>
-    <p class="hint"><span lang="ja">印を押すと、くわしい記録が出ます。</span><span lang="en">Tap a dot or a circle for its details.</span></p>
+    <p class="hint"><span lang="ja">印を押すと、くわしい記録が出ます。</span><span lang="en">Tap a circle for its details.</span></p>
   </section>
   <section class="old">
     <h2><span lang="ja">地図の印</span><span lang="en">What the marks mean</span></h2>
@@ -284,7 +269,7 @@
     <details class="live" id="history-more" hidden><summary><span lang="ja">数の移り変わりを見る</span><span lang="en">How the radar count has changed</span></summary>
       <div class="fold">
         <p lang="ja">岸から3km以上離れて強く写った物の数で、オレンジの輪も入れています。<strong>船の数ではありません。</strong>比べてよいのは、同じグラフの中だけです。グラフ1つが衛星の道すじ1つで、道すじごとに見える海の広さが違います。<strong>海が荒れると写る数が減る</strong>ので、数が減っても船が減ったとは言えません。点線は、まんなかの値です。点を押すと、その時の地図になります。</p>
-        <p lang="en">Strong vessel-sized detections 3&nbsp;km or more from shore, orange ones included. <strong>Not a ship count.</strong> Compare passes within one chart only: each chart is one satellite track that sees the same water every time, and the tracks see different amounts of it. A <strong>rough sea hides targets</strong>, so a low count can be weather: on every track so far, brighter seas tended to go with fewer detections. The dashed line is the median. Choose a dot to see that pass on the map; the vessel positions from AIS do not change with it.</p>
+        <p lang="en">Strong vessel-sized detections 3&nbsp;km or more from shore, orange ones included. <strong>Not a ship count.</strong> Compare passes within one chart only: each chart is one satellite track that sees the same water every time, and the tracks see different amounts of it. A <strong>rough sea hides targets</strong>, so a low count can be weather: on every track so far, brighter seas tended to go with fewer detections. The dashed line is the median. Choose a dot to see that pass on the map.</p>
         <div id="history-charts"></div>
         <p id="history-tip" aria-live="polite"></p>
       </div>
@@ -303,7 +288,7 @@
           <li class="for-v2" hidden>輪の場所は2026年12月に直しました（出しているすべての日付）。それまでは、岸の近くで200mほどずれていました。<a href="https://github.com/yasumorishima/hormuz-ship-tracker/blob/master/docs/sar_v2.md">くわしい記録（英語）</a></li>
         </ul>
         <h3>電波で知らせた船</h3>
-        <p>1日に数回、30分ずつ（2026年12月22日までは3分ずつ）電波を聞いた結果です。海峡のまんなかの船の電波は、陸の受信機に届きません。地図にいない船は「いない」のではなく「分からない」です。<a href="https://github.com/yasumorishima/hormuz-ship-tracker/blob/master/docs/PIPELINE.md">集め方（英語）</a></p>
+        <p><strong>いまは集めていません。</strong>電波（AIS）を無料で配っていたaisstream.ioが、2026年12月で終わったためです。最後に船の電波が届いたのは12月23日でした。3月14日から4月11日までの、休まず集めた記録は「船の動き（3〜4月）」で見られます。そのあとの記録は、ときどき聞いただけのものです。海峡のまんなかの船の電波は、陸の受信機にほとんど届きませんでした。記録にない船は「いない」のではなく「分からない」です。<a href="https://github.com/yasumorishima/hormuz-ship-tracker/blob/master/docs/PIPELINE.md">くわしい記録（英語）</a></p>
       </div>
       <div class="fold" lang="en">
         <h3>Radar</h3>
@@ -318,27 +303,26 @@
           <li class="for-v2" hidden>Positions were corrected in December 2026, for every date shown. Before that, circles near the shore were about 200&nbsp;m out. <a href="https://github.com/yasumorishima/hormuz-ship-tracker/blob/master/docs/sar_v2.md">Details</a></li>
         </ul>
         <h3>Ships by radio</h3>
-        <p>These are <strong>samples, not tracks</strong>. The collector listens for 30&nbsp;minutes a few times a day (3&nbsp;minutes until 22&nbsp;December 2026). What happens between is not observed, and receivers on shore do not cover the middle of the strait. An absent vessel is unknown, not absent. <a href="https://github.com/yasumorishima/hormuz-ship-tracker/blob/master/docs/PIPELINE.md">How this is collected</a></p>
+        <p><strong>No longer collected.</strong> aisstream.io, the free feed of ships' radio (AIS), closed in December 2026; the last ship heard here was on 23&nbsp;December. What was collected round the clock from 14&nbsp;March to 11&nbsp;April is under "Ships, Mar–Apr"; anything later was <strong>samples, not tracks</strong>. Ships in the middle of the strait hardly ever reached the receivers on shore, so most were not observed: an absent vessel is unknown, not absent. <a href="https://github.com/yasumorishima/hormuz-ship-tracker/blob/master/docs/PIPELINE.md">How this was collected</a></p>
       </div>
     </details>
     <details><summary><span lang="ja">データの出どころ・画面の明るさ</span><span lang="en">Sources and brightness</span></summary>
       <div class="fold">
         <div><button type="button" id="theme">Light mode</button></div>
-        <p id="source" class="live"></p>
         <p lang="ja">データ：<a href="https://huggingface.co/datasets/yasumorishima/hormuz-ais">yasumorishima/hormuz-ais</a>（このブラウザが直接読んでいます）。
-          船の電波（AIS）：<a href="https://aisstream.io/">aisstream.io</a>。
+          船の電波（AIS）：aisstream.io（2026年12月で終了）。
           レーダー：Copernicus Sentinelのデータ（2026年）を加工、Microsoft Planetary Computer経由。水面の区分：ESA WorldCover 10m v200（CC BY 4.0）。
           海岸線：<a href="https://www.naturalearthdata.com/">Natural Earth</a> 10m（パブリックドメイン）。
           地図の部品：<a href="https://leafletjs.com/">Leaflet</a>。
           コード：<a href="https://github.com/yasumorishima/hormuz-ship-tracker">hormuz-ship-tracker</a>。
-          ほかに：<a href="https://github.com/yasumorishima/hormuz-ship-tracker/blob/master/docs/STATS.md">集計（英語）</a>、<a href="heatmap.png">船の多い所の図</a>、<a href="snapshot_latest.png">最新の図</a>。</p>
+          ほかに：<a href="https://github.com/yasumorishima/hormuz-ship-tracker/blob/master/docs/STATS.md">最後に電波が届いた日の集計（英語）</a>。</p>
         <p lang="en">Data: <a href="https://huggingface.co/datasets/yasumorishima/hormuz-ais">yasumorishima/hormuz-ais</a>, read directly in your browser; nothing is proxied.
-          AIS via <a href="https://aisstream.io/">aisstream.io</a>.
+          AIS via aisstream.io, which closed in December 2026.
           Coastline: <a href="https://www.naturalearthdata.com/">Natural Earth</a> 10m, public domain.
           Radar: contains modified Copernicus Sentinel data (2026), via Microsoft Planetary Computer; water mask ESA WorldCover 10m v200, CC BY 4.0.
           Map: <a href="https://leafletjs.com/">Leaflet</a>.
           Code: <a href="https://github.com/yasumorishima/hormuz-ship-tracker">hormuz-ship-tracker</a>.
-          Also here: <a href="https://github.com/yasumorishima/hormuz-ship-tracker/blob/master/docs/STATS.md">statistics</a>, <a href="heatmap.png">heatmap</a>, <a href="snapshot_latest.png">latest snapshot</a>.</p>
+          Also here: <a href="https://github.com/yasumorishima/hormuz-ship-tracker/blob/master/docs/STATS.md">statistics of the last day any ship was heard</a>.</p>
       </div>
     </details>
   </div>

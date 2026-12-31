@@ -1,6 +1,6 @@
 # Strait of Hormuz — Maritime Monitor
 
-Sentinel-1 radar detections in the Strait of Hormuz, one pass every day or two, and the little AIS that shore receivers hear in the Persian Gulf and Gulf of Oman.
+Sentinel-1 radar detections in the Strait of Hormuz, one pass every day or two, and the AIS record of the Persian Gulf and Gulf of Oman that ended when its feed closed in December 2026.
 A radar detection is a bright object the size of a vessel; the number of them is not a ship count.
 Collection, storage and publishing all run on free hosted infrastructure — GitHub Actions and a Hugging Face dataset, no machine of our own. See **[docs/PIPELINE.md](docs/PIPELINE.md)**.
 
@@ -12,25 +12,21 @@ Collection, storage and publishing all run on free hosted infrastructure — Git
 | Each disc is a bright object the size of a vessel, **not a ship count**; the bigger, the longer. Orange ones recur in the same place. | An arrow is a ship on the move, a disc one that stayed put, and the line is its past six hours. **History, not now.** |
 
 > [!IMPORTANT]
-> **The strait itself is still almost unobserved by AIS, and it is not the pipeline.**
-> aisstream.io accepts the subscription and sends little or nothing for this
-> water. Measured 2026-09-16 and 09-17: three minutes of the **whole world** on
-> the same connection returned 9,500–12,300 vessels, **none inside the
-> strait**. Since then receivers have appeared at a few Gulf ports: 2,877
-> positions from 675 vessels over 68 days with data (2026-10-06 to 12-23),
-> three quarters of them around Dubai, and **47 positions from 36 vessels
-> inside the strait (55.8–57.5E, 25.8–27.0N)**, the last of them on 10-21.
-> December brought 1 to 5 positions a day until the 22nd, when each listening
-> window went from three minutes to thirty, on trial: 18 positions that day and
-> 10 the next, from five vessels each, none of them in the strait. Since then
-> there has been nothing. On 26 December, after each of two empty windows, the
-> feed was asked for the whole world and delivered 100 positions within 20
-> seconds: it was running, with no ship from the Gulf in it.
+> **The AIS feed closed on 31 December 2026. What is left here is radar.**
+> aisstream.io, the free feed this project listened to, [has shut down](https://aisstream.io/):
+> its address no longer resolves and its keys no longer work. The last window that
+> got through was on 30 December, the last ship heard on the 23rd, and nothing
+> new will be added until there is another feed.
 >
-> The AIS collector keeps sampling a few times a day, so it picks coverage
-> up by itself if it grows. **A second collector watches the same water with
-> radar**, which needs nobody to be listening and nothing to be transmitting —
-> see [Radar](#radar-when-nobody-is-listening) below.
+> Little is lost for the strait itself, which that feed hardly ever saw.
+> Measured 2026-09-16 and 09-17: three minutes of the **whole world** returned
+> 9,500–12,300 vessels, **none inside the strait**. From 6 October to 23
+> December it gave 2,877 positions from 675 vessels, three quarters of them
+> around Dubai, and **47 positions from 36 vessels inside the strait
+> (55.8–57.5E, 25.8–27.0N)**, the last of them on 21 October.
+>
+> **The radar collector goes on every day.** It needs nobody to be listening
+> and nothing to be transmitting — see [Radar](#radar-when-nobody-is-listening) below.
 
 ### At a Glance — 14–18 March 2026
 
@@ -38,15 +34,7 @@ Collection, storage and publishing all run on free hosted infrastructure — Git
 |---:|---:|---:|---|---|---|
 | 43,000+ | 384 | **0** | Dubai / Jebel Ali (196) | Panama (63) | Tanker (81) |
 
-**[View full statistics →](docs/STATS.md)** — daily breakdown, hourly traffic pattern, top ships, flag states, destinations *(published every 3h when there is anything to publish, covering the last 48 hours)*. The table above was counted on the Raspberry Pi over its first five days; it went on to 11 April, and the whole collection (175,773 positions) is `positions.parquet` in the [dataset](https://huggingface.co/datasets/yasumorishima/hormuz-ais). Transit counts are not computed on the hosted path — see [docs/PIPELINE.md](docs/PIPELINE.md).
-
-### AIS, last 48 hours — often nearly empty
-
-Both are redrawn every few hours. The first is every position from the latest 48 hours that had any, with its dates; the second is where each vessel was last heard in the past 48 hours. Often there is none: the collector listens a few times a day, and there are few receivers. That is unknown, not an empty sea.
-
-![AIS positions heard in the last 48 hours](docs/heatmap.png)
-
-![Where each vessel was last heard in the past 48 hours](docs/snapshot_latest.png)
+**[View full statistics →](docs/STATS.md)** — daily breakdown, hourly traffic pattern, top ships, flag states, destinations *(the last day any ship was heard, 23 December 2026)*. The table above was counted on the Raspberry Pi over its first five days; it went on to 11 April, and the whole collection (175,773 positions) is `positions.parquet` in the [dataset](https://huggingface.co/datasets/yasumorishima/hormuz-ais). Transit counts are not computed on the hosted path — see [docs/PIPELINE.md](docs/PIPELINE.md).
 
 ## Radar, when nobody is listening
 
@@ -153,11 +141,10 @@ geometry ([docs/sar_diff.md](docs/sar_diff.md)).
 ## Architecture
 
 ```
-aisstream.io (WebSocket, sampled in 30-min windows by GitHub Actions)
+aisstream.io (WebSocket, sampled by GitHub Actions; closed 31 December 2026)
   → Land Filter (Natural Earth 10m + Shapely)
   → Parquet shards on the Hugging Face dataset (record of truth)
-  → SQLite (rebuilt per run: positions only)
-  → Rendering (snapshot, heatmap, stats) → commit to docs/
+  → SQLite and rendering (snapshot, heatmap, stats), by hand since the feed closed
 
 Sentinel-1 radar (daily, GitHub Actions, no credentials)
   → Planetary Computer STAC + byte-range read of the GRD COG
@@ -189,7 +176,7 @@ Local Docker only — not part of the hosted pipeline:
 ## Visualization Tools
 
 ### Traffic Density Heatmap (`src/heatmap.py`)
-3-panel layout: full Gulf hexbin + zoomed strait + infographic bars (ports, flags, ship types). Anomalous positions pre-filtered. **Re-rendered every 3 hours when there is data to render.**
+3-panel layout: full Gulf hexbin + zoomed strait + infographic bars (ports, flags, ship types). Anomalous positions pre-filtered.
 
 ```bash
 docker exec hormuz-tracker python3 src/heatmap.py --hours 0 --filename heatmap.png
@@ -274,7 +261,8 @@ git clone https://github.com/yasumorishima/hormuz-ship-tracker.git
 cd hormuz-ship-tracker
 
 cp .env.example .env
-# Edit .env: add your aisstream.io API key (free at https://aisstream.io/)
+# The live collector needs an aisstream.io key, and aisstream.io closed on
+# 31 December 2026: without another feed the dashboard shows stored data only.
 
 docker-compose up -d --build
 # Open http://localhost:8002
@@ -291,7 +279,7 @@ docker exec hormuz-tracker python src/migrate.py
 - Leaflet.js + Chart.js + CARTO dark tiles
 - matplotlib + Pillow + NumPy (visualization generators)
 - Shapely + Natural Earth 10m (land filtering)
-- GitHub Actions (collection, compaction, publishing) — no self-hosted machine
+- GitHub Actions (radar collection, the dataset, the map) — no self-hosted machine
 - Hugging Face Datasets (parquet, record of truth)
 - Docker (optional, for running the live dashboard locally)
 
@@ -307,7 +295,7 @@ docker exec hormuz-tracker python src/migrate.py
 
 ## Data Source
 
-Ship position data: [aisstream.io](https://aisstream.io/) (free WebSocket API, terrestrial AIS receivers).
+Ship position data: aisstream.io (a free WebSocket API over terrestrial AIS receivers, closed on 31 December 2026).
 Terrestrial AIS coverage is limited in open water — satellite AIS (paid) provides more complete coverage mid-strait.
 
 ## Related
