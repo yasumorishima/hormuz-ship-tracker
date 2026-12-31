@@ -12,8 +12,8 @@ name: Watch the scheduled runs
 
 on:
   schedule:
-    # As often as the most frequent watched schedule (collect.yml, every 15
-    # minutes) and off its minutes. GitHub fires scheduled runs late, so the
+    # Chosen when collect.yml ran every 15 minutes. What is left runs daily, but
+    # GitHub starts only a few of these a day, so it stays. GitHub fires scheduled runs late, so the
     # script also reports a streak that came and went between two looks.
     - cron: '3,18,33,48 * * * *'
   workflow_dispatch:

@@ -434,7 +434,7 @@ class TheRealRepositoryTest(unittest.TestCase):
 
     def test_every_scheduled_workflow_is_watched_and_not_the_watcher(self):
         self.assertEqual({w["file"] for w in self.watched},
-                         {"collect.yml", "compact.yml", "publish.yml", "sar-collect.yml"})
+                         {"compact.yml", "publish.yml", "sar-collect.yml"})
 
     def test_the_watcher_looks_at_least_as_often_as_anything_it_watches(self):
         import yaml

@@ -6,3 +6,7 @@ __pycache__/
 # The scratch directory the hosted pipeline builds into. Nothing in it belongs
 # in the repository; publish.yml copies the few files it wants into docs/.
 work/
+
+# Where the radar scripts (sar_diff.py --stored, sar_survey.py, ...) keep
+# what they download from the Hub.
+sar-survey-data/

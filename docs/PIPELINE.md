@@ -5,8 +5,13 @@ aisstream.io WebSocket open around the clock, the other pushed a snapshot to
 this repository every six hours. The Pi is no longer part of it. Nothing here
 runs on hardware we own.
 
+**The AIS half ended on 2026-12-31, when aisstream.io closed** (see
+[The feed closed](#the-feed-closed-on-2026-12-31)). `collect.yml` and the
+rendering in `publish.yml` now run by hand only; the radar half runs every day.
+The AIS sections below describe what ran until then.
+
 ```
-GitHub Actions (collect.yml, scheduled every 15 min, started a few times a day)
+GitHub Actions (collect.yml, scheduled every 15 min until 2026-12-31, now by hand)
   → open the aisstream.io stream for 30 min
   → land filter (Natural Earth 10m + Shapely)
   → keep one position per vessel every 2 min
@@ -16,7 +21,7 @@ GitHub Actions (compact.yml, daily)
   → merge a finished day of shards into daily/<YYYY-MM-DD>.parquet
   → the add and the deletes are one commit
 
-GitHub Actions (publish.yml, every 3 h)
+GitHub Actions (publish.yml, every 3 h until 2026-12-31, now by hand)
   → rebuild a throwaway SQLite database (positions only) from recent parquet
   → snapshot.py / heatmap.py / stats_report.py, unchanged
   → commit docs/ back to this repository
@@ -27,9 +32,9 @@ Dataset: [yasumorishima/hormuz-ais](https://huggingface.co/datasets/yasumorishim
 The map at
 [yasumorishima.github.io/hormuz-ship-tracker](https://yasumorishima.github.io/hormuz-ship-tracker/)
 is not part of this loop. It is a static page on GitHub Pages that reads the
-newest file in the dataset directly from the browser, so it is as fresh as the
-last collection window rather than as fresh as the last publish, and it stays
-up whether or not any of these workflows ran.
+radar tables in the dataset directly from the browser, and it stays up whether
+or not any of these workflows ran. It drew the latest AIS positions too until
+the feed closed; the archive of March and April is still played back there.
 
 ## Why a window instead of a stream
 
@@ -45,7 +50,7 @@ transponders repeat every few seconds under way and every few minutes at
 anchor, so even a three-minute window sees most of the fleet in reach of a
 receiver, but the gap between windows is not observed at all.
 
-### Thirty minutes instead of three, on trial from 2026-12-22
+### Thirty minutes instead of three, on trial 2026-12-22 to 12-29
 
 GitHub starts this job a few times a day whatever the cron says (418 runs in 98
 days), so three-minute windows listened for about ten minutes a day. The trial
@@ -73,6 +78,15 @@ trial runs a day longer; the days before the check count as they are.
 The first two empty windows after that (2026-12-26 01:36 and 07:47 UTC) both
 reached the 100 positions the check stops at: the feed was up and the Gulf was
 silent.
+
+**Result: it did not pay.** Over the seven days 2026-12-23 to 12-29, 28 windows
+of thirty minutes heard five vessels, all on the 23rd: 0.7 a day against 2.1
+before, and none in the strait. By the rule above it would have gone back to
+three minutes. No day is left out: of the 16 checks of the whole world from the
+26th on, 15 found the feed up and one (12-26 14:28 UTC) found it silent. One
+week cannot say that longer windows hear less, only that they did not
+bring the doubling asked for. The feed closed two days later, so nothing was
+changed back.
 
 Consequences worth stating plainly:
 
@@ -103,7 +117,24 @@ Spaces run on compute and require a paid plan for personal accounts, so that
 route is not free and is not used here. Static Spaces are free, which is the
 option available for serving a map.
 
-## The feed has no coverage here at present
+## The feed closed on 2026-12-31
+
+Runs 462 and 463 of `collect.yml` (2026-12-30 17:34 and 22:55 UTC) failed with
+123 connection errors each, all of them `No address associated with hostname`,
+and the watcher opened issue #60. Checked on 12-31: `stream.aisstream.io` has no
+address record at two public resolvers, while `aisstream.io` itself answers and says
+"The free WebSocket stream at stream.aisstream.io ended on 31 December 2026,
+and existing API keys no longer work." The documentation page had announced it
+by 2 December ([aisstream/issues#387](https://github.com/aisstream/issues/issues/387));
+nobody here read it.
+
+So the schedule is off, the map no longer draws a layer of latest vessels (it
+would show the five of 12-23 beside ever newer radar), and `publish.yml` only
+keeps the other schedules enabled. The collector's code stays: another feed
+needs a new `STREAM_URL`, or a new parser if it speaks another protocol, and
+then the schedule and the layer back from the history of this file's commit.
+
+## The feed had little coverage here
 
 Measured 2026-09-16, the day the collector first ran with a live key:
 
@@ -124,12 +155,9 @@ This is also the likeliest explanation for the archive stopping on
 **2026-04-11**, which was recorded at the time as a suspected collector fault.
 
 So an empty window is a warning rather than a failure: the collector exits 0
-when the subscription was confirmed and no positions arrived, and `publish.yml`
-says "nothing to publish" and skips rendering. Ninety-six red runs a day over
+when the subscription was confirmed and no positions arrived. Ninety-six red runs a day over
 someone else's coverage would only teach us to stop reading them. A window
 that never gets a confirmation still fails.
-
-Collection keeps running, so data resumes by itself if coverage returns.
 
 ## Scheduling is best-effort
 
@@ -142,10 +170,10 @@ windows are evenly spaced.
 
 | Secret | Used by | Where it comes from |
 |---|---|---|
-| `AISSTREAM_API_KEY` | collect.yml | free key from https://aisstream.io/ |
+| `AISSTREAM_API_KEY` | collect.yml | was a free key from aisstream.io; useless since it closed |
 | `HF_TOKEN` | all three | a write token for the Hub dataset |
 
-Until both are set, the scheduled workflows post a warning and do nothing.
+Without them the workflows post a warning and do nothing.
 An unconfigured repository is not a broken one, and a job that fails every
 fifteen minutes teaches you to ignore it.
 
@@ -165,13 +193,12 @@ The probe output reports frames, position reports, distinct MMSI seen, how many
 were dropped on land and how many rows were kept. That is the measurement that
 decides how long a window needs to be.
 
-## Radar, because the feed has no receivers here
+## Radar, because the feed had no receivers here
 
 AIS only exists if somebody is listening. Sentinel-1 does not need anybody to
 be listening, and it does not need the ship to be transmitting either. Since
-the feed went quiet, `sar-collect.yml` runs a second collector beside the
-first one; the AIS jobs are untouched and resume on their own if coverage
-comes back.
+September 2026 `sar-collect.yml` runs a second collector beside the
+first one, and since the feed closed it is the only one.
 
 ### What the satellites actually give
 
@@ -326,7 +353,7 @@ passes nothing was observed. Across tracks circles also come and go with what
 the satellite looked at; a box limits the slider to one track.
 
 Hour by hour is only possible for the past: a radar pass is one instant every
-day or two, and today's AIS is a handful of positions. The page's second
+day or two, and there is no AIS today. The page's second
 slider plays the 2026-03/04 archive from `docs/replay.json`
 (`scripts/build_replay.py`, run by hand; the archive no longer grows): the last
 position per vessel per hour, without speeds of 40 kn and more and without the
@@ -537,7 +564,7 @@ can each be answered from the radar alone.
    across slots.
 
 3. **Is a transient real scatterer a vessel?** Not answerable from radar
-   alone. What would answer it, in order of cost: AIS where coverage returns
+   alone. What would answer it, in order of cost: AIS if another feed is found
    (a match is a vessel; no match stays unknown); a Sentinel-2 image of the
    same day for the fixed and slow ones (it passes hours before or after
    the radar, so moving ships will have moved); a wake beside the target.

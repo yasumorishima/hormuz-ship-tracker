@@ -350,6 +350,12 @@ class EmptyWindowTest(WindowTest):
         self.assertEqual(len(rows), 4)
         self.assertEqual(summary["vessels_kept"], 1)
 
+    def test_a_feed_that_no_longer_exists_is_not_asked_on_a_schedule(self):
+        import yaml
+        doc = yaml.safe_load((Path(__file__).resolve().parent.parent / ".github"
+                              / "workflows" / "collect.yml").read_text(encoding="utf-8"))
+        self.assertEqual(set(doc[True]), {"workflow_dispatch"})
+
     def test_the_job_outlives_the_window_it_is_asked_for(self):
         import re
         yml = (Path(__file__).resolve().parent.parent / ".github" / "workflows"

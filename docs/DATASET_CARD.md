@@ -2,7 +2,7 @@
 pretty_name: Strait of Hormuz AIS
 license: other
 license_name: see-source-terms
-license_link: https://aisstream.io/
+license_link: https://github.com/aisstream/aisstream
 language:
   - en
 tags:
@@ -14,17 +14,15 @@ tags:
 configs:
   - config_name: default
     data_files:
-      # Keep a split with a concrete path first. The other two are globs that
-      # match nothing until collection starts, and the feature inference walks
-      # these in order — an all-empty prefix fails the whole config.
+      # Keep a split with a concrete path first, and list no path that holds
+      # no file: one empty split makes the Hub refuse the whole config. That
+      # is why `raw/`, empty since collection ended, is not here.
       # `train` rather than `archive`: this split already exists and is being
       # downloaded, so renaming it would break every split="train" call.
       - split: train
         path: positions.parquet
       - split: daily
         path: daily/*.parquet
-      - split: recent
-        path: raw/*/*.parquet
   - config_name: transit_events
     data_files:
       - split: train
@@ -34,27 +32,23 @@ configs:
 # Strait of Hormuz AIS
 
 Vessel positions in the Persian Gulf, the Strait of Hormuz and the Gulf of
-Oman, received from [aisstream.io](https://aisstream.io/) and filtered against
+Oman, received from aisstream.io until it closed in December 2026 and filtered against
 a land mask. Bounding box `[[22.0, 48.0], [30.5, 60.0]]` — Kuwait to Muscat.
 
 Collected by [yasumorishima/hormuz-ship-tracker](https://github.com/yasumorishima/hormuz-ship-tracker),
 which is also where the code that wrote every row lives.
 
-## Collection is stalled, and it is not the collector
+## AIS collection ended on 31 December 2026
 
-aisstream.io accepts the subscription and then sends nothing for this area.
-Measured 2026-09-16: three minutes of the **whole world** on the same
-connection returned **19,261 positions from 12,312 vessels, none of them
-inside the strait**; the busiest cells were the North Sea (7,543) and the
-Baltic (1,978). Thirteen minutes subscribed directly to the strait produced
-two position reports. **The feed has no receivers in this water at present.**
+aisstream.io shut down that day. Its last window that got through here was on
+30 December, the last ship heard on **23 December**, and no AIS rows will be
+added until there is another feed.
 
-Measured again 2026-09-17: 9,547 vessels worldwide, none inside the strait.
-
-So the AIS splits below hold what the Raspberry Pi collected and nothing
-newer. The collector still runs a few times a day, so `raw/` fills by
-itself if coverage returns. This is also the likeliest reason the archive
-stops on 2026-04-11.
+It had few receivers in this water anyway. Measured 2026-09-16: three minutes
+of the **whole world** returned **19,261 positions from 12,312 vessels, none of
+them inside the strait**. That is also the likeliest reason the Raspberry Pi
+archive stops on 2026-04-11. From October a few Gulf ports were heard, most of
+it around Dubai: that is `daily`.
 
 The same water is now watched a second way, with radar — see **Radar
 detections** below. Radar needs nobody to be listening and the ship does not
@@ -64,9 +58,9 @@ in separate files.
 ## Read this before using it: the rows are a sample, not a track
 
 Until mid-2026 a Raspberry Pi held the AIS stream open around the clock and
-stored one position per vessel every two minutes. That machine is gone. The
-collector now runs as a scheduled job that **opens the stream for 30 minutes
-a few times a day** and keeps one position per vessel every two minutes. Until
+stored one position per vessel every two minutes. That machine is gone. From
+September to 30 December 2026 a scheduled job **opened the stream for 30 minutes
+a few times a day** and kept one position per vessel every two minutes. Until
 2026-12-22 a window was 180 seconds and kept one position per vessel, so
 **row counts before and after that date are not comparable**.
 
@@ -88,7 +82,6 @@ So:
 |---|---|
 | `train` | `positions.parquet` — the continuous Raspberry Pi collection: **175,773 rows**, 6.9 MB, **2026-03-14 to 2026-04-11** (28.2 days), **619 vessels**. One position per vessel every two minutes, with no windows to have gaps between. About **9% of rows are anomalous** on the speed filter described below. The name is historical: it is what the auto-detected split was called before this card existed, and renaming it would break existing callers. |
 | `daily` | `daily/<YYYY-MM-DD>.parquet` — one file per finished UTC day of the sampled era. |
-| `recent` | `raw/<YYYY-MM-DD>/<HHMMSS>.parquet` — one file per collection window for days not yet compacted. Merged into `daily/` once the day is over. |
 
 A second config, `transit_events`, holds the 260 gate crossings inferred during
 the Raspberry Pi era. Until this card is published as the dataset's README, the
@@ -120,7 +113,7 @@ Note the asymmetry in the last two: `timestamp` carries no offset and
 
 Name, type, destination and dimensions are broadcast separately from
 positions, every few minutes. In a short window a vessel's position
-often arrives without them, so **rows in `recent` and `daily` carry more
+often arrives without them, so **rows in `daily` carry more
 missing values in those columns than the archive does**. Missing looks
 different per column: `ship_name` and `destination` come back as **empty
 strings**, never null, while `ship_type`, `draught`, `length` and `width` are
@@ -151,12 +144,8 @@ from datasets import load_dataset
 # the continuous Raspberry Pi collection
 archive = load_dataset("yasumorishima/hormuz-ais", split="train")
 
-# finished days of the sampled era
+# everything the sampled era collected, 2026-10-06 to 12-23
 daily = load_dataset("yasumorishima/hormuz-ais", split="daily")
-
-# only the windows not compacted into a day yet — today's, usually.
-# `daily` + `recent` together are everything the sampled pipeline has written.
-recent = load_dataset("yasumorishima/hormuz-ais", split="recent")
 ```
 
 Or read the files directly, which is lighter:
@@ -270,8 +259,8 @@ filtered rather than hidden.
 ## Provenance and terms
 
 Positions are AIS broadcasts, received through aisstream.io's free WebSocket
-feed. **Check [aisstream.io](https://aisstream.io/) for their terms before
-redistributing**; the `license: other` above is a placeholder for exactly that
+feed, which closed on 31 December 2026. **No terms for redistributing them can be
+read there any more**; the `license: other` above is a placeholder for exactly that
 reason and is not a grant from us. The land mask is Natural Earth 10m (public
 domain).
 

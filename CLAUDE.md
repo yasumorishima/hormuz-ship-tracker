@@ -1,6 +1,6 @@
 # CLAUDE.md — hormuz-ship-tracker（cloud セッション用の引き継ぎ）
 
-ホルムズ海峡の船舶監視。AIS（aisstream）の標本収集と、Sentinel-1 SAR からの船影検出を GitHub Actions で回し、
+ホルムズ海峡の船舶監視。Sentinel-1 SAR からの船影検出を GitHub Actions で回し（AIS の収集は 12-31 に配信元が終了して停止）、
 HF dataset `yasumorishima/hormuz-ais` に積んで、GitHub Pages の地図（`docs/`）がブラウザから HF を直接読む。
 設計の根拠は `docs/PIPELINE.md` が正。
 
@@ -30,9 +30,9 @@ HF dataset `yasumorishima/hormuz-ais` に積んで、GitHub Pages の地図（`d
 
 | 面 | 実体 |
 |---|---|
-| AIS 収集 | `collect.yml`（15 分ごとの設定・実配信は best-effort）が aisstream に **30 分だけ**接続（12-22 までは 180 秒・1 隻 2 分ごとに 1 点・試行中）→ 陸地フィルタ → HF `raw/<日>/<HHMMSS>.parquet` |
+| AIS 収集 | **止まっている**（12-31・配信元の aisstream.io が終了）。`collect.yml` は手動だけ。それまでは 1 日数回 30 分だけ接続 → 陸地フィルタ → HF `raw/<日>/<HHMMSS>.parquet` |
 | 統合 | `compact.yml`（日次）が終わった日を `daily/<日>.parquet` へ＋データセットカードを HF へ（`push_card.py`） |
-| 公開 | `publish.yml`（3 時間ごと）が HF → 使い捨て SQLite（`positions` のみ）→ 描画 → `docs/` を commit。5 workflow（見張り含む）の enable を打ち直す（60 日停止対策） |
+| 公開 | `publish.yml`＝毎日、4 workflow（見張り含む）の enable を打ち直すだけ（60 日停止対策）。描画（HF → 使い捨て SQLite → `docs/` に commit）は手動の時だけ（12-31〜） |
 | SAR | `sar-collect.yml`（日次 04:41 UTC）＝`src/sar_scene.py`（STAC＋SAS＋GCP 付き COG）→ `src/sar_detect.py`（ブロック中央値＋MAD の背景 → `bg + 10·sd` → 連結成分 → 形状）→ `src/sar_store.py`（HF `sar/det/v2/` と `sar/scenes/v2/` を 1 コミット） |
 | 海面の高さ | `data/geoid_egm96.tif`＝EGM96（NGA・public domain）の切り出し。レーダー画像の位置合わせに使う（v2） |
 | 陸マスク | `data/sar_water_mask.tif`＝ESA WorldCover v200 10m（**CC BY 4.0**）。生成器 `scripts/generate_sar_water_mask.py` |
@@ -45,7 +45,7 @@ HF dataset `yasumorishima/hormuz-ais` に積んで、GitHub Pages の地図（`d
 
 ### 見張りの判定規則（`src/watch_schedules.py`・テスト `tests/test_watch_schedules.py`）
 
-- 対象＝`.github/workflows` で `schedule` を持つもの全部（見張り自身は除く・今は collect/compact/publish/sar-collect）。
+- 対象＝`.github/workflows` で `schedule` を持つもの全部（見張り自身は除く・今は compact/publish/sar-collect。collect は 12-31 に定時を外した）。
   見るのは `event=schedule&status=completed` の run だけ（手動 dispatch・実行中・待機中は数えない）。
 - **success 以外は全部失敗**（failure/cancelled/timed_out/startup_failure/skipped…）。4 workflow ともジョブ単位の `if` が無いので skipped＝ジョブが走らなかった。
   実行機の割り当て失敗（10-05T20:49Z の collect）は run の conclusion が `failure`（ジョブは cancelled・ステップ 0）。
@@ -151,9 +151,12 @@ HF dataset `yasumorishima/hormuz-ais` に積んで、GitHub Pages の地図（`d
    **季節でもない**：2025 年の同じ軌道・同じ時期は +3%/30 日（6 セルは +6%・区間 +2〜+11）。12 月の水準は 239 対 前年 347。
    S1C だけでも同じ。限界＝前年は 1 年分だけ・固定構造物 11 か所の対照は弱い・減ったのは「反射」で船とも理由とも言えない。
    Leaflet の `collapsed: true` はタップで開いた瞬間に閉じる＝狭い画面では一覧を地図の外の `<details>` に移している。
-5. AIS は **30 分窓を試行中（12-22〜・1 週間）**：判定の規則は PIPELINE.md「Thirty minutes instead of three」（1 日の隻数が 2 倍以上なら残す・行数は前後で比べない）。
-   （12-26 追加）12-23 昼から 11 窓連続 0 件（購読確認あり）。11 月にも 10・13 窓連続があった。湾だけか配信全体かが分からなかったので、**0 件の窓の後に全世界を最大 20 秒数える**（保存しない・要約の `worldwide_check`：正＝湾に受信局なし／0＝配信元が停止／null＝確かめられず）。12-26 の最初の 2 回はどちらも 100（打ち切り値）＝配信は動いていて湾だけ 0 件。
-   実発火は 1 日 3 回前後・最短間隔 110 分（418 回）。**ラズパイには頼らない**（止まることがある・ユーザー方針 12-22）。海峡の枠に日々まとまって入るようになったら SAR の precision を AIS で測り直す。今の 30 日 47 行では足りない。
+5. **AIS は終わった**（12-31・PIPELINE.md「The feed closed on 2026-12-31」）：aisstream.io が 2026-12-31 で終了（公式サイトに明記・`stream.` の住所が DNS から消えた・Issue #60）。最後の接続 12-30・最後の船 12-23。
+   定時の収集・3 時間ごとの描画・地図の「最新の船」の層（塗った丸・点線の枠）を外した。戻すときはこの PR を逆にたどる。別の配信元を使うなら `STREAM_URL` か解析器から。
+   30 分窓の判定（12-23〜29）：28 窓で 5 隻＝1 日 0.7 隻（基準 2.1）＝倍にならず不採用。
+   **教訓**：終了は 12-02 までに配信元の文書に出ていたが、誰も読んでいなかった。外の無料サービスに頼る所が 0 件続きのときは、つながるかだけでなく配信元の告知も読む。
+   （12-26・終了前の記録）12-23 昼から 11 窓連続 0 件（購読確認あり）。11 月にも 10・13 窓連続があった。湾だけか配信全体かが分からなかったので、**0 件の窓の後に全世界を最大 20 秒数える**（保存しない・要約の `worldwide_check`：正＝湾に受信局なし／0＝配信元が停止／null＝確かめられず）。12-26 の最初の 2 回はどちらも 100（打ち切り値）＝配信は動いていて湾だけ 0 件。
+   実発火は 1 日 3 回前後・最短間隔 110 分（418 回）。**ラズパイには頼らない**（止まることがある・ユーザー方針 12-22）。SAR の precision を海峡の AIS で測る道は、別の配信元が見つかるまで無い。
 6. 既知の弱点（未発生）：読めないシーンが 1 枚あると、撮影から 5 日までと窓（21 日）を出る前の 2 日だけ sar-collect が赤（間は毎回再試行し警告だけ・12-22）。見張りは API の一時的な空返事でも赤になる（10-22 に 1 回・単発なら放置）。
    `sar_survey` の STAC ids 検索は 20 件ずつ（83 件一度で 504・11-07）。
 
@@ -199,6 +202,7 @@ HF dataset `yasumorishima/hormuz-ais` に積んで、GitHub Pages の地図（`d
 - タイル業者に依存しない（CARTO の無キー版は「API KEY REQUIRED」を焼き込む＝実測）。
 - **GSHHG は public domain ではなく LGPLv3**。陸マスクは WorldCover（CC BY 4.0・出典併記）。
 - HF の split 名は `train` のまま（改名すると既存の `split="train"` 利用が壊れる）。カードの `data_files` は具体パスを先頭に。
+  **ファイルが 1 つも無いパスを載せない**：空になった `raw/` を載せていたため、HF の表示と `load_dataset` が全 split で壊れていた（12-31 に外した）。
 
 ## 踏んだ穴（再発させない）
 
