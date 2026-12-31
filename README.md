@@ -50,8 +50,8 @@ transmitting — including the ships that would rather not be seen, which in
 this strait is not a hypothetical.
 
 A pass comes **about once every two days** (two satellites), the imagery is
-free and needs no account: **160 scenes from 2026-09-09 to 12-27** so far
-(checked against the catalogue on 2026-12-27: none missing up to that date). A 200 km box is
+free and needs no account: **162 scenes from 2026-09-09 to 12-29** so far
+(checked against the catalogue on 2026-12-31: none missing up to that date). A 200 km box is
 cut out of each 702 MB file by byte range, and vessel-sized bright objects are
 picked out against a local background. The [live map](https://yasumorishima.github.io/hormuz-ship-tracker/)
 draws the latest pass, and a time slider plays through the earlier ones,
@@ -130,16 +130,6 @@ geometry ([docs/sar_diff.md](docs/sar_diff.md)).
 - **Tankers (81) and cargo (67)** are the most common vessel types
 - **Karachi-bound traffic detected** — at least 1 vessel (CSTAR VOYAGER) bound for Pakistan observed in the western Gulf
 
-## What This Monitors
-
-- **Strait transit rate** — virtual gate lines detect vessels entering/leaving the Persian Gulf and major ports
-- **Vessel state** — anchored, maneuvering, transiting (speed-based + geofence classification)
-- **Anchorage congestion** — 11 named zones (Fujairah, Dubai, Bandar Abbas, etc.) with vessel counts
-- **Waiting fleet** — vessels stationary for 6h+ / 24h+ (indicates disruption)
-- **Flag state & destination analysis** — MMSI-based country detection, AIS destination normalization
-- **Situation assessment** — data-driven status: NO TRANSIT / LIMITED / ACTIVE
-- **AIS data quality** — anomaly classification, false transit filtering, known glitch source tracking
-
 > **Live map:** [yasumorishima.github.io/hormuz-ship-tracker](https://yasumorishima.github.io/hormuz-ship-tracker/) — reads the dataset in your browser, no server of ours in the path.
 >
 > **Data:** Published as a public Hugging Face Dataset → [yasumorishima/hormuz-ais](https://huggingface.co/datasets/yasumorishima/hormuz-ais).
@@ -179,16 +169,33 @@ Local Docker only — not part of the hosted pipeline:
       └─ Transit report (map + table)
 ```
 
-## Visualization Tools
+## The local dashboard, built for live AIS
 
-### Traffic Density Heatmap (`src/heatmap.py`)
+From here to the end of Quick Start is the dashboard you can run yourself with Docker. It
+was written for a live AIS stream, which ended on 31 December 2026: without
+another feed it shows stored data only. The hosted side uses only the density
+heatmap from it, when the images are redrawn by hand.
+
+### What it works out
+
+- **Strait transit rate** — virtual gate lines detect vessels entering/leaving the Persian Gulf and major ports
+- **Vessel state** — anchored, maneuvering, transiting (speed-based + geofence classification)
+- **Anchorage congestion** — 11 named zones (Fujairah, Dubai, Bandar Abbas, etc.) with vessel counts
+- **Waiting fleet** — vessels stationary for 6h+ / 24h+ (indicates disruption)
+- **Flag state & destination analysis** — MMSI-based country detection, AIS destination normalization
+- **Situation assessment** — data-driven status: NO TRANSIT / LIMITED / ACTIVE
+- **AIS data quality** — anomaly classification, false transit filtering, known glitch source tracking
+
+### Visualization Tools
+
+#### Traffic Density Heatmap (`src/heatmap.py`)
 3-panel layout: full Gulf hexbin + zoomed strait + infographic bars (ports, flags, ship types). Anomalous positions pre-filtered.
 
 ```bash
 docker exec hormuz-tracker python3 src/heatmap.py --hours 0 --filename heatmap.png
 ```
 
-### Timelapse GIF (`src/timelapse.py`)
+#### Timelapse GIF (`src/timelapse.py`)
 Animated GIF with smooth interpolated vessel movement, trails, and transit counters. Land-aware interpolation prevents ships from crossing peninsulas.
 
 ![Vessel Movement Timelapse](docs/timelapse.gif)
@@ -199,19 +206,19 @@ Animated GIF with smooth interpolated vessel movement, trails, and transit count
 docker exec hormuz-tracker python3 src/timelapse.py --hours 24 --interval 10 --trail 90 --fps 10
 ```
 
-### Transit Report (`src/transit_report.py`)
+#### Transit Report (`src/transit_report.py`)
 Map + table showing gate crossings with ship details (name, type, flag, speed, destination), plus Karachi-bound vessel tracking.
 
 ![Transit Report](docs/transit_report.png)
 
 *14–18 March 2026. The type "Military" in this old image is a labelling mistake, since fixed: those are sailing and pleasure craft (AIS codes 36 and 37).*
 
-### Animated Replay (`/replay`)
+#### Animated Replay (`/replay`)
 Browser-based Leaflet.js playback with play/pause, speed control (0.25x–16x), timeline scrubbing, and transit ship panel. Keyboard shortcuts: Space (play), arrows (step), +/- (speed).
 
-## AIS Data Quality
+### AIS data quality
 
-This project explicitly tracks and annotates AIS data anomalies:
+Anomalies in the AIS data are tracked and marked:
 
 | Anomaly | Cause | Count (typical) |
 |---|---|---|
@@ -224,9 +231,9 @@ This project explicitly tracks and annotates AIS data anomalies:
 - Transit detection rejects any crossing where either position has speed >= 40 kn
 - `GET /api/analytics/data-quality` returns full quality summary with known glitch sources
 
-## Key Features
+### Features
 
-- Real-time vessel positions (30-sec refresh) with type/state color coding
+- Vessel positions, live while a feed is connected (30-sec refresh), with type/state color coding
 - **3 virtual gate lines**: Strait of Hormuz, Dubai/Jebel Ali Approach, Fujairah Approach
 - **Transit event detection** (INBOUND/OUTBOUND) with 6-hour deduplication and anomaly filtering
 - Hourly transit chart (Chart.js, stacked IN/OUT)
@@ -238,7 +245,7 @@ This project explicitly tracks and annotates AIS data anomalies:
 - Track history visualization (6-hour trail per vessel)
 - **Ship profile API** — full position history and transit events per MMSI
 
-## API Endpoints
+### API endpoints
 
 | Endpoint | Description |
 |---|---|
@@ -260,7 +267,7 @@ This project explicitly tracks and annotates AIS data anomalies:
 | `GET /api/analytics/summary` | Comprehensive daily summary |
 | `GET /api/replay/frames?hours=96` | Position data bucketed by time for animated replay |
 
-## Quick Start
+### Quick Start
 
 ```bash
 git clone https://github.com/yasumorishima/hormuz-ship-tracker.git
@@ -289,18 +296,16 @@ docker exec hormuz-tracker python src/migrate.py
 - Hugging Face Datasets (parquet, record of truth)
 - Docker (optional, for running the live dashboard locally)
 
-## Roadmap
+## What is still open
 
-- **Satellite AIS integration** — terrestrial coverage misses mid-strait traffic; satellite data would fill the gap
-- **Historical baseline comparison** — establish "normal" traffic patterns to quantify deviations
-- **Time-series trend analysis** — daily/weekly transit counts, anchored ratio over time
-- **Automated daily report** — generate and push a text/image summary of the day's maritime activity
-- **SQLite periodic purge** — retain summarized stats, drop raw positions older than N days
-- **Cloudflare Tunnel** — expose the dashboard publicly without a static IP
-- **Additional gate lines** — Bab el-Mandeb, Suez approach, or other chokepoints using the same infrastructure
+- **How many of the radar detections are ships** has not been measured in the strait; it needs AIS there
+- **Another AIS feed**: the ones tried on 31 December 2026, and why none is used for positions, are in [docs/PIPELINE.md](docs/PIPELINE.md#looking-for-another-feed)
+- **Strong detections 3–10 km out on one satellite track** hardly ever recur on the others; the reason is not known
 
-## Data Source
+## Data sources
 
+Radar: contains modified Copernicus Sentinel data (2026), via Microsoft Planetary Computer. Water mask: ESA WorldCover 10 m v200, CC BY 4.0. Coastline: Natural Earth. Mountains in 3D: Copernicus DEM.
+Transit count on the map page: International Monetary Fund, [PortWatch](https://portwatch.imf.org/pages/chokepoint6).
 Ship position data: aisstream.io (a free WebSocket API over terrestrial AIS receivers, closed on 31 December 2026).
 Terrestrial AIS coverage is limited in open water — satellite AIS (paid) provides more complete coverage mid-strait.
 
