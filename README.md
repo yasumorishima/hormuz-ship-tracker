@@ -25,6 +25,12 @@ Collection, storage and publishing all run on free hosted infrastructure — Git
 > around Dubai, and **47 positions from 36 vessels inside the strait
 > (55.8–57.5E, 25.8–27.0N)**, the last of them on 21 October.
 >
+> The map page also shows **the IMF's daily count of cargo ships and tankers through
+> the strait**
+> ([PortWatch](https://portwatch.imf.org/pages/chokepoint6)): about 86 a day in
+> 2025 and about 3 in December 2026. It counts AIS, so ships that switch it off
+> are missing, and it cannot be compared with the radar detections here.
+>
 > **The radar collector goes on every day.** It needs nobody to be listening
 > and nothing to be transmitting — see [Radar](#radar-when-nobody-is-listening) below.
 
