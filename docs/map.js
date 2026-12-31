@@ -4,6 +4,7 @@ import {
   readPlaces, readPasses, rowsFor, slotOf, label, tr, typeName, moment, utc,
 } from './common.js';
 import { HOUR, dateMarks, player, setupReplay } from './replay.js';
+import { setupTransits } from './transits.js';
 
 const map = L.map('map', { preferCanvas: true, zoomSnap: 0.25, attributionControl: false })
   // What radar searches: water outside it would look empty, not unsearched.
@@ -546,6 +547,7 @@ async function loadSar(listing) {
 
 let radar = null;
 const replay = setupReplay({ map, esc, typeOf });
+setupTransits(document.getElementById('transits'));
 
 function setMode(next) {
   if (next === mode) return;

@@ -12,7 +12,8 @@
   default-src 'none';
   script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://unpkg.com;
   style-src 'self' 'unsafe-inline' https://unpkg.com;
-  connect-src 'self' https://huggingface.co https://*.hf.co https://cdn.jsdelivr.net;
+  connect-src 'self' https://huggingface.co https://*.hf.co https://cdn.jsdelivr.net
+    https://services9.arcgis.com;
   img-src 'self' data:;
   base-uri 'none'; form-action 'none';">
 <meta name="description" content="ホルムズ海峡のまわりで、衛星のレーダーに写った船くらいの大きさの物の地図と、2026年3〜4月の船の動きの記録。Sentinel-1 radar detections around the Strait of Hormuz, and a replay of ship positions from March and April 2026.">
@@ -122,6 +123,13 @@
   #history-charts .dot.on circle:not(.hit) { fill: var(--ink); stroke: var(--accent); stroke-width: 2; }
   #history-charts .dot:hover .hit, #history-charts .dot:focus-visible .hit { fill: var(--accent); fill-opacity: .27; }
   #history-tip { min-height: 3.3em; }
+  #transit-now { color: var(--ink); font-size: 15px; font-weight: 700; }
+  #transit-chart { max-width: 460px; } #transit-chart svg { display: block; width: 100%; height: auto; }
+  #transit-chart text { fill: var(--dim); font-size: 11px; } #transit-chart .grid { stroke: var(--line); stroke-width: 1; }
+  #transit-chart .bar { fill: var(--accent); outline: none; cursor: pointer; } #transit-chart .hit { fill: transparent; }
+  #transit-chart .bar:hover .hit, #transit-chart .bar:focus .hit { fill: var(--accent); fill-opacity: .2; }
+  #transit-chart .part rect:not(.hit) { fill-opacity: .5; }
+  #transit-tip { min-height: 1.7em; }
 
   .leaflet-container { font: inherit; }
   .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--panel); color: var(--ink); }
@@ -272,6 +280,16 @@
         <p lang="en">Strong vessel-sized detections 3&nbsp;km or more from shore, orange ones included. <strong>Not a ship count.</strong> Compare passes within one chart only: each chart is one satellite track that sees the same water every time, and the tracks see different amounts of it. A <strong>rough sea hides targets</strong>, so a low count can be weather: on every track so far, brighter seas tended to go with fewer detections. The dashed line is the median. Choose a dot to see that pass on the map.</p>
         <div id="history-charts"></div>
         <p id="history-tip" aria-live="polite"></p>
+      </div>
+    </details>
+    <details class="live" id="transits"><summary><span lang="ja">海峡を通った貨物船とタンカー（IMFの集計）</span><span lang="en">Cargo ships and tankers through the strait (IMF count)</span></summary>
+      <div class="fold">
+        <p id="transit-now" aria-live="polite"></p>
+        <div id="transit-chart"></div>
+        <p id="transit-tip" aria-live="polite"></p>
+        <p lang="ja">棒は、月ごとの1日の平均です。国際通貨基金（IMF）が船の電波（AIS）から数えました。<strong>電波を切った船は入らない</strong>ので、減った分には、電波を切る船が増えた分も入っているかもしれません。漁船、客船、軍の船なども入りません。薄い棒は、まだ途中の月です。レーダーの輪は、泊まっている船や船でない物もふくむ別の数なので、<strong>この数とは比べられません</strong>。数日遅れで出ます。</p>
+        <p lang="en">Each bar is the daily average of one month, counted from ships' radio (AIS) by the International Monetary Fund. <strong>Ships that switch their radio off are not in it</strong>, so part of a fall can be more ships doing that. Fishing, passenger and naval vessels are not counted. A paler bar is an unfinished month. Radar circles include ships at anchor and things that are not ships: <strong>the two cannot be compared</strong>. The numbers come out some days late.</p>
+        <p><span lang="ja">出典：</span><span lang="en">Source: </span>International Monetary Fund, PortWatch, <a href="https://portwatch.imf.org/pages/chokepoint6">Daily Chokepoints Data, Strait of Hormuz</a></p>
       </div>
     </details>
     <details class="live"><summary><span lang="ja">読むときの注意</span><span lang="en">What to keep in mind</span></summary>

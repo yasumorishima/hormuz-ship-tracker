@@ -192,6 +192,34 @@ class PageTest(unittest.TestCase):
             self.assertIn(expr, self.js)
 
 
+class TransitsTest(unittest.TestCase):
+    """Someone else's count, shown beside ours."""
+
+    def setUp(self):
+        self.html = " ".join(PAGE.read_text(encoding="utf-8").split())
+        self.js = (ROOT / "docs" / "transits.js").read_text(encoding="utf-8")
+
+    def test_the_page_says_whose_count_it_is_and_what_it_misses(self):
+        for phrase in ("Source: </span>International Monetary Fund, PortWatch",
+                       "Ships that switch their radio off are not in it",
+                       "the two cannot be compared", "電波を切った船は入らない",
+                       "この数とは比べられません"):
+            self.assertIn(phrase, self.html)
+
+    def test_the_policy_lets_it_reach_the_service_it_asks(self):
+        host = re.search(r"const SERVICE = '(https://[^/]+)/", self.js).group(1)
+        connect = re.search(r"connect-src ([^;]+);", self.html).group(1).split()
+        self.assertIn(host, connect)
+
+    def test_it_asks_for_a_summary_not_the_whole_series(self):
+        self.assertIn("groupByFieldsForStatistics", self.js)
+        self.assertIn("resultRecordCount: 7", self.js)
+        self.assertIn("addEventListener('toggle'", self.js)
+
+    def test_nothing_from_outside_becomes_markup(self):
+        self.assertNotIn("innerHTML", self.js)
+
+
 class ReplayTest(unittest.TestCase):
     def setUp(self):
         self.html = " ".join(PAGE.read_text(encoding="utf-8").replace("&nbsp;", " ").split())

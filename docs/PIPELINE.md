@@ -134,6 +134,29 @@ keeps the other schedules enabled. The collector's code stays: another feed
 needs a new `STREAM_URL`, or a new parser if it speaks another protocol, and
 then the schedule and the layer back from the history of this file's commit.
 
+### Looking for another feed
+
+Measured 2026-12-31 around 03:30 UTC, ships inside the radar box
+(25.5–27.3N, 55.6–57.4E):
+
+| source | ships | why it is not used for positions |
+|---|---:|---|
+| hormuz.now | 102 (60 with a position under an hour old) | says CC BY 4.0, but reads "public AIS map tiles" and does not name whose |
+| hormuz.data-tracking.net | 96 | the same; most ship ids are shared with hormuz.now |
+| Open Waters (same protocol as aisstream) | 9 | all nine from AISHub, which forbids passing them on from 2027-01-01 |
+| Global Fishing Watch API | not measured | matches Sentinel-1 detections with AIS, which is the precision question below; its terms (2B) ask the applicant to represent an organization |
+| IMF PortWatch | no positions | daily transit counts: used, see below |
+
+The map page shows the IMF's count (`docs/transits.js`). The browser asks the
+IMF's service when the reader opens the section, for one row a month and the
+latest seven days; nothing is stored here, because the
+[IMF's terms](https://www.imf.org/en/about/copyright-and-terms) ask for the
+source to be named and forbid bulk automated downloads. A transit is a
+container ship, bulk carrier, general cargo ship, ro-ro or tanker heard on AIS
+across the boundary, counted once in 48 hours; other types and ships with AIS
+off are missing. It is not a check on the radar: that sees whatever is there at one
+instant, at anchor or not a ship at all.
+
 ## The feed had little coverage here
 
 Measured 2026-09-16, the day the collector first ran with a live key:

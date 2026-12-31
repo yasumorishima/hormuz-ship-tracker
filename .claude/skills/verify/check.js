@@ -2,6 +2,7 @@
 // say pass or fail. Usage: node check.js <docs> <work from setup.sh> <out>
 // Exit code 0 only if every line is "ok". Screenshots go to <out>.
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), http = require('http');
+const { execFileSync } = require('child_process');
 const [, , docs, work, out] = process.argv;
 if (!out) { console.error('usage: node check.js <docs> <work> <out>'); process.exit(2); }
 fs.mkdirSync(out, { recursive: true });
@@ -29,6 +30,11 @@ async function serveOutside(route) {
   if (u.includes('unpkg.com/leaflet')) return lib('node_modules/leaflet/dist/' + path.basename(u), u.endsWith('css') ? 'text/css' : 'text/javascript');
   if (u.includes('/hyparquet-compressors@')) return lib('hyparquet-compressors.js', 'text/javascript');
   if (u.includes('/hyparquet@')) return lib('hyparquet.js', 'text/javascript');
+  if (u.includes('services9.arcgis.com')) {                  // the page's own question, asked for it by curl
+    const f = `${work}/${u.includes('outStatistics') ? 'months' : 'week'}.json`;
+    execFileSync('curl', ['-sSf', '--retry', '3', '-m', '40', '-o', f, u]);
+    return route.fulfill({ path: f, headers, contentType: 'application/json' });
+  }
   if (u.includes('/tree/')) return route.fulfill({ headers, json: listing });
   const f = `${work}/hub/${u.split('/resolve/main/')[1]}`;
   if (!fs.existsSync(f)) return route.fulfill({ status: 404, headers, body: '' });
@@ -103,6 +109,16 @@ async function mapRadar(p, check) {
   check('play moves the clock', at > from, [from, at]);
   check('pause holds it', at === await clock());
   await shot(p, 'map-radar-dark');
+  await p.click('#transits summary');
+  await p.waitForSelector('#transit-chart .bar', { timeout: 9000 });
+  const rows = f => read(`${work}/${f}.json`).features.map(x => x.attributes);
+  const week = rows('week'), months = rows('months');
+  const mean = week.reduce((s, r) => s + r.n_total, 0) / week.length;
+  const bars = await p.locator('#transit-chart .bar').evaluateAll(a => a.map(b => b.getAttribute('aria-label')));
+  const off = months.filter((r, i) => Math.abs(parseFloat(bars[i].split(': ')[1]) - r.ships / r.days) > .5);
+  check('the IMF count is the one the service sent', bars.length === months.length && !off.length
+    && Math.abs(parseFloat((await text(p, '#transit-now')).split('counted ')[1]) - mean) <= .5, [bars, off]);
+  await p.locator('#transits').scrollIntoViewIfNeeded(); await p.locator('#transits').screenshot({ path: `${out}/transits-dark.png` });
 }
 
 async function mapReplay(p, check) {
@@ -182,6 +198,10 @@ async function phoneMap(p, check) {
   check('it turns Japanese', await p.locator('h1 [lang="ja"]').isVisible() && !await p.locator('h1 [lang="en"]').isVisible()
     && /衛星が通った時/.test(await text(p, '#pass-now')));
   await shot(p, 'phone-map-ja');
+  await p.click('#transits summary'); await p.waitForSelector('#transit-chart .bar', { timeout: 9000 });
+  await p.locator('#transit-chart .bar').nth(14).click();
+  check('a bar of the IMF count tells its month', /2026年3月：1日に/.test(await text(p, '#transit-tip')));
+  await p.locator('#transits').screenshot({ path: `${out}/transits-phone-ja.png` });
 }
 async function phone3d(p, check) {
   await wait(p, 800); await shot(p, 'phone-3d-ships');
