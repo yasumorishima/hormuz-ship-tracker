@@ -49,13 +49,13 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && env.RENDER != 'true'
         run: echo "::warning::HF_TOKEN is not set on this repository, so nothing was rendered. See docs/PIPELINE.md."
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: env.RENDER == 'true'
         with:
           # The credential is not needed until the push, and pip runs first.
           persist-credentials: false
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         if: env.RENDER == 'true'
         with:
           python-version: '3.12'
