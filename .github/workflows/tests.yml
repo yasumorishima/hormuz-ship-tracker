@@ -24,14 +24,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # Nothing here pushes, and the job installs third-party packages
           # afterwards; leaving the token in .git/config would put it within
           # reach of install-time code for no benefit.
           persist-credentials: false
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
           cache: pip
@@ -86,14 +86,14 @@ jobs:
       LOAD_HOURS: '48'          # the same default publish.yml uses
       AIS_SNAPSHOT_HOURS: '48'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # Nothing here pushes, and the job installs third-party packages
           # afterwards; leaving the token in .git/config would put it within
           # reach of install-time code for no benefit.
           persist-credentials: false
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
           cache: pip
@@ -217,14 +217,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # Nothing here pushes, and the job installs third-party packages
           # afterwards; leaving the token in .git/config would put it within
           # reach of install-time code for no benefit.
           persist-credentials: false
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
           cache: pip

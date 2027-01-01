@@ -51,7 +51,7 @@ jobs:
         run: |
           echo "::warning::AISSTREAM_API_KEY / HF_TOKEN are not set on this repository, so there is nothing this run can do. See docs/PIPELINE.md."
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: env.CONFIGURED == 'true'
         with:
           # Nothing here pushes, and the job installs third-party packages
@@ -59,7 +59,7 @@ jobs:
           # reach of install-time code for no benefit.
           persist-credentials: false
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         if: env.CONFIGURED == 'true'
         with:
           python-version: '3.12'
