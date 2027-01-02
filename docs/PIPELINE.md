@@ -582,6 +582,12 @@ can each be answered from the radar alone.
      probably an anchorage too.
    - Every control is empty water.
 
+   The other 42 places that `v2` flags were looked at the same way on
+   2027-01-02 (`docs/sar_orange_s2.md`), one date from each of four months and
+   controls drawn from the same anchorages. An object was there at 39 of 42,
+   against 6 of 42 controls. Off Bandar Abbas 31 of 37 are ships or other
+   objects lying differently from date to date, and 4 never moved.
+
    Of the map's default layer (3 km or more, SNR over 20; 7,144 detections
    over the 37 passes), 24% recur only within their slot at 100 m and 15%
    across slots.

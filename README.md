@@ -76,13 +76,15 @@ instant, and a bright object the size of a vessel. Within 1 km of the shore
 terrain is mixed in, so that band is off by default, and so are the weak
 detections further out, which the radar's second (VH) channel rarely confirms
 (4–9%, against 83–93% for the strong ones and 0.5–0.6% at random points). And a strong
-detection out at sea is often **in the same place pass after pass**. The 15 most
-frequent such spots were checked against Sentinel-2 optical images: 11 were
-platforms of one offshore oil field, 3 were anchorages. The map draws spots like
-these in orange ("structure or anchorage"). On the corrected positions a spot
-has to show up in ten passes and in a fifth of those that could see it, which
-leaves 58 spots (27 December), fewer than one of them expected by chance
-([docs/sar_recur_flag.md](docs/sar_recur_flag.md)).
+detection out at sea is often **in the same place pass after pass**. The map
+draws such spots in orange ("structure or anchorage"): on the corrected
+positions a spot has to show up in ten passes and in a fifth of those that could
+see it ([docs/sar_recur_flag.md](docs/sar_recur_flag.md)). All 55 of them on
+2 January 2027 were checked against Sentinel-2 optical images from four dates:
+36 held a ship or other object lying differently from date to date, 16 something
+that never moved (11 of them in one offshore oil field) and 3 nothing. Off
+Bandar Abbas they are mostly ships at anchor
+([docs/sar_orange_s2.md](docs/sar_orange_s2.md)).
 
 Checked against AIS itself, off Dubai — the one patch of water where this
 repository's own archive is dense — on passes the threshold was not chosen on:

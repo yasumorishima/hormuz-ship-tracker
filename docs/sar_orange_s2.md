@@ -63,3 +63,54 @@ Cohen's κ) and every disagreement are reported.
      anchor around here", and the map must say so.
 4. The map's wording is updated to what was found. The rule for the colour is
    not changed on this result.
+
+---
+
+## Results (2027-01-02; raw output `docs/sar_orange_s2.json`)
+
+On that day 55 places were orange; 13 had been labelled in November, leaving
+42 places and 42 controls. All 84 had a usable date in each of the four months.
+
+| | fixed | intermittent | nothing |
+|---|---:|---:|---:|
+| **places** (42) | 5 (4–26%) | **34** (66–91%) | 3 (1–19%) |
+| controls (42) | 0 (0–8%) | 6 (5–28%) | 36 (72–95%) |
+| places off Bandar Abbas (37) | 4 (3–25%) | **31** (68–94%) | 2 (1–18%) |
+| their controls (37) | 0 (0–9%) | 6 (6–32%) | 31 (68–94%) |
+
+Reader 1's labels. Intervals are 95% and too narrow, because neighbouring
+places can share a ship. The two readers agreed on 83 of 84 (κ = 0.98); the
+one difference is 56.116 E 27.093 N, "nothing" to reader 1 and "intermittent"
+to reader 2.
+
+### What this says
+
+- **An orange spot marks something real.** An object was in the box at 39 of
+  42 places, against 6 of 42 controls in the same water.
+- **Off Bandar Abbas it is mostly ships at anchor**, not structures:
+  "intermittent" is clearly above its controls, which the plan reads as
+  favoured berths. "Fixed" is not clearly above (the intervals overlap).
+- The five fixed places are the five seen in the most passes of the 42, in all
+  or all but one of the passes that could see them: 56.543 E 27.065 N,
+  56.249 E 27.028 N, 56.217 E 27.081 N, 56.076 E 27.033 N and, in the Gulf of
+  Oman, 57.242 E 25.846 N. Two of them have the outline of a ship that has not
+  moved in four months, so "fixed" is not "a structure".
+- With the 13 from November (11 fixed, 2 intermittent), all 55 are labelled:
+  **16 fixed, 36 intermittent, 3 nothing.** The two studies chose their dates
+  differently.
+
+### Seen while labelling, not planned
+
+At 21 of the 42 places a ship of the same colour and length was in the chip on
+all four dates, from September to December, turned a different way each time,
+as one ship swinging at its anchor would be. Reader 1 listed these before the
+key was read; nobody repeated it. At 10 m two similar ships look the same, so
+this is a hint that many of these spots are **one ship staying for months**
+rather than a berth used by many, not a finding.
+
+### Limits
+
+- Four moments in four months. What lay there between them is not known.
+- Only clear days, always at about the same time of day.
+- It labels places. It does not turn the orange circles into a count of ships.
+- The code for choosing and scoring was not changed after the images were seen.

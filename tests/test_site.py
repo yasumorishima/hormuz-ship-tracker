@@ -126,6 +126,19 @@ class PageTest(unittest.TestCase):
                       joined.index("may still be a ship")]
         self.assertNotIn("not", flag)
 
+    def test_the_orange_numbers_are_the_ones_measured(self):
+        """16/36/3 of 55 joins two studies: the places of the first that are
+        still orange (11 fixed, 2 intermittent) and all of the second."""
+        result = json.loads((ROOT / "docs" / "sar_orange_s2.json").read_text())
+        new = {k: v["k"] for k, v in result["all"]["place"].items()}
+        total = (new["fixed"] + 11, new["intermittent"] + 2, new["nothing"])
+        self.assertEqual((total, sum(total)), ((16, 36, 3), result["n_orange"]))
+        text = " ".join(self.html.split())
+        for phrase in ("55か所ありました", "36か所は船など", "16か所は動かない物", "3か所は何も",
+                       "There were 55 orange spots", "36 had a ship or other object",
+                       "16 had something that never moved", "3 had nothing"):
+            self.assertIn(phrase, text)
+
     def test_no_tile_provider_is_depended_on(self):
         """Every keyless dark tile service either wants a key now or will.
         The coastline this repository already ships cannot expire."""
